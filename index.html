@@ -4043,9 +4043,9 @@
       <div class="todo-ipad-grid">
         <div class="todo-col-left">
           <div class="seg-control" id="taskPeriodSeg">
-            <button class="seg-btn active" data-period="day" onclick="setTaskPeriod('day')">วัน</button>
+            <button class="seg-btn" data-period="day" onclick="setTaskPeriod('day')">วัน</button>
             <button class="seg-btn" data-period="week" onclick="setTaskPeriod('week')">สัปดาห์</button>
-            <button class="seg-btn" data-period="month" onclick="setTaskPeriod('month')">เดือน</button>
+            <button class="seg-btn active" data-period="month" onclick="setTaskPeriod('month')">เดือน</button>
             <button class="seg-btn" data-period="year" onclick="setTaskPeriod('year')">ปี</button>
             <button class="seg-btn" data-period="all" onclick="setTaskPeriod('all')">ทั้งหมด</button>
           </div>
@@ -4612,7 +4612,6 @@
 
     // Grades & Tasks State
     let expandedGradeCourseId = null;
-    let taskPeriod = 'day';
     let taskAnchorDate = new Date();
     let taskStatusFilter = 'all';
     let taskCourseFilter = 'all';
