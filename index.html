@@ -4492,11 +4492,23 @@
           ]
         },
         { id: 'phy', code: 'PHY', name: 'Physics', term: 'Semester 2 / 2026', pattern: 'pat-mint', image: '', starred: false, tags: ['วิทย์'], grades: [], folders: [] },
+        { id: 'tech', code: 'TECH', name: 'Technology', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['คอมพิวเตอร์'], grades: [], folders: [] },
         { id: 'com', code: 'COM', name: 'Computer', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['คอมพิวเตอร์'], grades: [], folders: [] },
         { id: 'cyb', code: 'CYB', name: 'Cyber', term: 'Semester 2 / 2026', pattern: 'pat-dots', image: '', starred: false, tags: ['คอมพิวเตอร์'], grades: [], folders: [] },
         { id: 'sai', code: 'SAI', name: 'Studio AI', term: 'Semester 2 / 2026', pattern: 'pat-plaid', image: '', starred: false, tags: ['คอมพิวเตอร์'], grades: [], folders: [] },
-        { id: 'th_dance', code: 'ART', name: 'Thai Dance', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['กิจกรรม'], grades: [], folders: [] }
-      ],
+        { id: 'math_f', code: 'MAT', name: 'Fundamental Math', term: 'Semester 2 / 2026', pattern: 'pat-dots', image: '', starred: false, tags: ['คณิต'], grades: [], folders: [] },
+        { id: 'math_a', code: 'MTH', name: 'Additional Math', term: 'Semester 2 / 2026', pattern: 'pat-plaid', image: '', starred: false, tags: ['คณิต'], grades: [], folders: [] },
+        { id: 'thai', code: 'THA', name: 'Thai Language', term: 'Semester 2 / 2026', pattern: 'pat-mint', image: '', starred: false, tags: ['ภาษา'], grades: [], folders: [] },
+        { id: 'eng_f', code: 'ENG', name: 'Fundamental English', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['ภาษา'], grades: [], folders: [] },
+        { id: 'eng_a', code: 'ENA', name: 'Additional English', term: 'Semester 2 / 2026', pattern: 'pat-dots', image: '', starred: false, tags: ['ภาษา'], grades: [], folders: [] },
+        { id: 'soc', code: 'SOC', name: 'Social Studies', term: 'Semester 2 / 2026', pattern: 'pat-plaid', image: '', starred: false, tags: ['สังคม'], grades: [], folders: [] },
+        { id: 'soc_a', code: 'SOA', name: 'Additional Social', term: 'Semester 2 / 2026', pattern: 'pat-mint', image: '', starred: false, tags: ['สังคม'], grades: [], folders: [] },
+        { id: 'eth', code: 'ETH', name: 'Ethics & Morality', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['สังคม'], grades: [], folders: [] },
+        { id: 'th_dance', code: 'ART', name: 'Thai Dance', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['กิจกรรม'], grades: [], folders: [] },
+        { id: 'hpe', code: 'HPE', name: 'Health & PE', term: 'Semester 2 / 2026', pattern: 'pat-dots', image: '', starred: false, tags: ['กิจกรรม'], grades: [], folders: [] },
+        { id: 'pet', code: 'PET', name: 'PE (Petanque)', term: 'Semester 2 / 2026', pattern: 'pat-plaid', image: '', starred: false, tags: ['กิจกรรม'], grades: [], folders: [] },
+        { id: 'gui', code: 'GUI', name: 'Guidance', term: 'Semester 2 / 2026', pattern: 'pat-mint', image: '', starred: false, tags: ['กิจกรรม'], grades: [], folders: [] },
+        { id: 'clb', code: 'CLB', name: 'Club Activity', term: 'Semester 2 / 2026', pattern: 'pat-blush', image: '', starred: false, tags: ['กิจกรรม'], grades: [], folders: [] }
       todos: [
         { id: 't1', title: 'TEST : สอบท่องยุค | Bio', courseId: 'bio', date: '2026-11-30', time: '14:00', done: false },
         { id: 't2', title: 'H.W. : งาน info | CHE', courseId: 'che', date: '2026-12-11', time: '11:00', done: false }
@@ -4521,9 +4533,16 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          return Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
-        }
-      } catch (e) {}
+          const merged = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+          if (Array.isArray(parsed.courses)) {
+            const existingIds = new Set(merged.courses.map(c => c.id));
+            DEFAULT_STATE.courses.forEach(dc => {
+              if (!existingIds.has(dc.id)) {
+                merged.courses.push(JSON.parse(JSON.stringify(dc)));
+              }
+            });
+          }
+          return merged;
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
