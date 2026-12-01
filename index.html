@@ -5929,36 +5929,6 @@
       const stagePadClass = showDockBar
         ? (snBarDock === 'right' ? 'pad-right' : snBarDock === 'left' ? 'pad-left' : snBarDock === 'top' ? 'pad-top' : '')
         : '';
-        &lt;div class="field"&gt;&lt;label&gt;ชื่องาน&lt;/label&gt;&lt;input id="tdT" value="${escapeHTML(t?.title || &apos;&apos;)}" placeholder="เช่น TEST : บทที่ 2"&gt;&lt;/div&gt;
-        &lt;div class="field"&gt;&lt;label&gt;วิชา&lt;/label&gt;&lt;select id="tdC"&gt;${state.courses.map(c =&gt; `&lt;option value="${c.id}" ${t &amp;&amp; t.courseId === c.id ? &apos;selected&apos; : &apos;&apos;}&gt;${escapeHTML(c.name)}&lt;/option&gt;`).join(&apos;&apos;)}&lt;/select&gt;&lt;/div&gt;
-        &lt;div class="field"&gt;&lt;label&gt;วันที่&lt;/label&gt;&lt;input type="date" id="tdD" value="${escapeHTML(t?.date || todayISO)}"&gt;&lt;/div&gt;
-        &lt;div class="field"&gt;&lt;label&gt;เวลา&lt;/label&gt;&lt;input type="time" id="tdTm" value="${escapeHTML(t?.time || &apos;12:00&apos;)}"&gt;&lt;/div&gt;
-        &lt;div class="flex gap-2 justify-end"&gt;
-          &lt;button class="btn-soft" onclick="closeFormModal()"&gt;ยกเลิก&lt;/button&gt;
-          &lt;button class="btn-blue" onclick="saveNewTodo(&apos;${editId || &apos;&apos;}&apos;)"&gt;${t ? &apos;บันทึก&apos; : &apos;เพิ่ม&apos;}&lt;/button&gt;
-        &lt;/div&gt;`);
-    }
-    function saveNewTodo(editId) {
-      const title = document.getElementById(&apos;tdT&apos;).value.trim();
-      if (!title) { showToast(&apos;กรุณากรอกชื่องาน&apos;); return; }
-      const courseId = document.getElementById(&apos;tdC&apos;).value;
-      const date = document.getElementById(&apos;tdD&apos;).value || &apos;2026-12-01&apos;;
-      const time = document.getElementById(&apos;tdTm&apos;).value || &apos;12:00&apos;;
-      if (editId) {
-        const t = state.todos.find(x =&gt; x.id === editId);
-        if (t) {
-          t.title = title;
-          t.courseId = courseId;
-          t.date = date;
-          t.time = time;
-        }
-        saveState(); closeFormModal(); renderTodos();
-        showToast(&apos;บันทึกการแก้ไขงานแล้ว&apos;);
-      } else {
-        state.todos.push({
-          id: &apos;t_&apos; + Date.now(),
-          title,
-          courseId,
           date,
           time,
           done: false
