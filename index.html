@@ -3987,12 +3987,8 @@
         <div class="cf-stage" id="cfStage">
           <div class="cf-track" id="cfTrack"></div>
         </div>
-
         <div class="cf-ticks" id="cfTicks"></div>
-        <div class="text-center text-xs mt-1" style="color:var(--text-muted);" id="cfHint">ปัดซ้าย-ขวาเพื่อเลื่อนแฟ้ม • ดับเบิ้ลคลิกที่แฟ้มเพื่อเปิด</div>
-      </div>
-        <div class="cf-ticks" id="cfTicks"></div>
-        <div class="text-center text-xs mt-1" style="color:var(--text-muted);" id="cfHint">ปัดซ้าย-ขวาเพื่อเลื่อนแฟ้ม • แตะแฟ้มตรงกลางเพื่อเปิด</div>
+        <div id="cfHint" class="hidden"></div>
       </div>
 
       <!-- Inside Folder Content Area -->
@@ -4612,6 +4608,7 @@
 
     // Grades & Tasks State
     let expandedGradeCourseId = null;
+    let taskPeriod = 'month';
     let taskAnchorDate = new Date();
     let taskStatusFilter = 'all';
     let taskCourseFilter = 'all';
@@ -5634,7 +5631,8 @@
         stopCoverflowLoop();
         switchMainTab(lastMainTab || 'home');
       }
-    }
+      }
+ }
 
     function updateCoverflowUI() {
       const activeIdx = Math.max(0, Math.min(cfCardEls.length - 1, Math.round(cfCurrent)));
@@ -5644,11 +5642,7 @@
       cfCardEls.forEach((el, i) => el.classList.toggle('lifted', i === cfIndex && cfLifted));
 
       const hint = document.getElementById('cfHint');
-      if (hint && cfCardEls.length > 0) {
-        hint.textContent = cfLifted
-          ? 'แตะอีกครั้ง (ดับเบิ้ลคลิก) เพื่อเปิดแฟ้มนี้'
-          : 'ปัดซ้าย-ขวาเพื่อเลื่อนแฟ้ม • ดับเบิ้ลคลิกที่แฟ้มเพื่อเปิด';
-      }
+      if (hint) hint.textContent = '';
     }
 
     function applyCoverflowTransforms() {
@@ -5921,24 +5915,141 @@
       if (state.snThicknessPresets && state.snThicknessPresets.length === 3) snThicknessPresets = state.snThicknessPresets;
       if (state.snBarDock) snBarDock = state.snBarDock;
       if (state.snBarPos) snBarPos = state.snBarPos;
-      inkColor = snPenPalette[snActiveSwatchIdx] || '#6dabc9';
-      inkSize = snThicknessPresets[snActiveThickIdx] || 6;
-
-      document.body.classList.toggle('sn-pure-fullscreen', !!snFullscreen);
-
-      const hlColors = [
-        { c: '#fef08a', label: 'เหลือง' },
-        { c: '#bfdbfe', label: 'ฟ้า' },
-        { c: '#fbcfe8', label: 'ชมพู' },
-        { c: '#bbf7d0', label: 'เขียว' },
-        ...(state.customHlColors || []).map(c => ({ c, label: c }))
-      ];
-
-      const hasStrokes = (f.inkStrokes || []).length > 0;
-      const hasRedo = inkRedoStack.length > 0;
-      const showDockBar = !isView && !snFullscreen;
+      inkColor = snPenPal      const hasStrokes = (f.inkStrokes || []).length &gt; 0;
+      const hasRedo = inkRedoStack.length &gt; 0;
+      const showDockBar = !isView &amp;&amp; !snFullscreen;
       const stagePadClass = showDockBar
-        ? (snBarDock === 'right' ? 'pad-right' : snBarDock === 'left' ? 'pad-left' : snBarDock === 'top' ? 'pad-top' : '')
+        ? (snBarDock === &apos;right&apos; ? &apos;pad-right&apos; : snBarDock === &apos;left&apos; ? &apos;pad-left&apos; : snBarDock === &apos;top&apos; ? &apos;pad-top&apos; : &apos;&apos;)
+        : &apos;&apos;;
+      const renderTaskRow = (t) =&gt; {
+        const course = state.courses.find(c =&gt; c.id === t.courseId);
+        const code = course ? course.code : &apos;TASK&apos;;
+        const dateShort = (t.date || &apos;&apos;).slice(5).replace(&apos;-&apos;, &apos;/&apos;);
+        return `
+          &lt;div class="task-row"&gt;
+            &lt;div class="min-w-0 flex-1 cursor-pointer" onclick="openTodoModal(&apos;${t.id}&apos;)" style="${t.done ? &apos;opacity:.52;&apos; : &apos;&apos;}" title="แตะเพื่อแก้ไขงาน"&gt;
+              &lt;div class="font-semibold text-sm truncate" style="${t.done ? &apos;text-decoration:line-through;&apos; : &apos;&apos;}"&gt;${escapeHTML(t.title)}&lt;/div&gt;
+              &lt;div class="text-xs mt-0.5" style="color:var(--text-muted);"&gt;${escapeHTML(code)} • ${escapeHTML(dateShort)} ${escapeHTML(t.time || &apos;&apos;)}&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class="task-actions"&gt;
+              &lt;button class="task-icon-btn" onclick="openTodoModal(&apos;${t.id}&apos;)" title="แก้ไขงาน"&gt;${ICONS.pencil}&lt;/button&gt;
+              &lt;button class="task-icon-btn" onclick="exportSingleICS(&apos;${t.id}&apos;)" title="ส่งออกปฏิทิน"&gt;${ICONS.calSmall}&lt;/button&gt;
+              &lt;button class="task-icon-btn" onclick="deleteTodo(&apos;${t.id}&apos;)" title="ลบงาน"&gt;${ICONS.trash}&lt;/button&gt;
+              &lt;button class="task-check-circle ${t.done ? &apos;checked&apos; : &apos;&apos;}" onclick="toggleTodo(&apos;${t.id}&apos;)" aria-label="สลับสถานะงาน"&gt;
+                ${t.done ? ICONS.check : &apos;&apos;}
+              &lt;/button>
+            &lt;/div&gt;
+          &lt;/div&gt;`;
+      };
+    function openTodoModal(editId) {
+      const t = editId ? state.todos.find(x =&gt; x.id === editId) : null;
+      const now = new Date();
+      const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, &apos;0&apos;)}-${String(now.getDate()).padStart(2, &apos;0&apos;)}`;
+      showFormModal(`
+        &lt;h3 class="text-lg font-bold m-0 mb-3"&gt;${t ? &apos;แก้ไขงาน / วันสอบ&apos; : &apos;เพิ่มงาน / วันสอบ&apos;}&lt;/h3&gt;
+        &lt;div class="field"&gt;&lt;label&gt;ชื่องาน&lt;/label&gt;&lt;input id="tdT" value="${escapeHTML(t?.title || &apos;&apos;)}" placeholder="เช่น TEST : บทที่ 2"&gt;&lt;/div&gt;
+        &lt;div class="field"&gt;&lt;label&gt;วิชา&lt;/label&gt;&lt;select id="tdC"&gt;${state.courses.map(c =&gt; `&lt;option value="${c.id}" ${t &amp;&amp; t.courseId === c.id ? &apos;selected&apos; : &apos;&apos;}&gt;${escapeHTML(c.name)}&lt;/option&gt;`).join(&apos;&apos;)}&lt;/select&gt;&lt;/div&gt;
+        &lt;div class="field"&gt;&lt;label&gt;วันที่&lt;/label&gt;&lt;input type="date" id="tdD" value="${escapeHTML(t?.date || todayISO)}"&gt;&lt;/div&gt;
+        &lt;div class="field"&gt;&lt;label&gt;เวลา&lt;/label&gt;&lt;input type="time" id="tdTm" value="${escapeHTML(t?.time || &apos;12:00&apos;)}"&gt;&lt;/div&gt;
+        &lt;div class="flex gap-2 justify-end"&gt;
+          &lt;button class="btn-soft" onclick="closeFormModal()"&gt;ยกเลิก&lt;/button&gt;
+          &lt;button class="btn-blue" onclick="saveNewTodo(&apos;${editId || &apos;&apos;}&apos;)"&gt;${t ? &apos;บันทึก&apos; : &apos;เพิ่ม&apos;}&lt;/button&gt;
+        &lt;/div&gt;`);
+    }
+    function saveNewTodo(editId) {
+      const title = document.getElementById(&apos;tdT&apos;).value.trim();
+      if (!title) { showToast(&apos;กรุณากรอกชื่องาน&apos;); return; }
+      const courseId = document.getElementById(&apos;tdC&apos;).value;
+      const date = document.getElementById(&apos;tdD&apos;).value || &apos;2026-12-01&apos;;
+      const time = document.getElementById(&apos;tdTm&apos;).value || &apos;12:00&apos;;
+      if (editId) {
+        const t = state.todos.find(x =&gt; x.id === editId);
+        if (t) {
+          t.title = title;
+          t.courseId = courseId;
+          t.date = date;
+          t.time = time;
+        }
+        saveState(); closeFormModal(); renderTodos();
+        showToast(&apos;บันทึกการแก้ไขงานแล้ว&apos;);
+      } else {
+        state.todos.push({
+          id: &apos;t_&apos; + Date.now(),
+          title,
+          courseId,
+          date,
+          time,
+          done: false
+        });
+        saveState(); closeFormModal(); renderTodos();
+        showToast(&apos;เพิ่มรายการงานแล้ว&apos;);
+      }
+    }
+BarDock === 'left' ? 'pad-left' : snBarDock === 'top' ? 'pad-top' : '')
+      const renderTaskRow = (t) => {
+    function openTodoModal(editId) {
+      const t = editId ? state.todos.find(x => x.id === editId) : null;
+      const now = new Date();
+      const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      showFormModal(`
+        <h3 class="text-lg font-bold m-0 mb-3">${t ? 'แก้ไขงาน / วันสอบ' : 'เพิ่มงาน / วันสอบ'}</h3>
+        <div class="field"><label>ชื่องาน</label><input id="tdT" value="${escapeHTML(t?.title || '')}" placeholder="เช่น TEST : บทที่ 2"></div>
+        <div class="field"><label>วิชา</label><select id="tdC">${state.courses.map(c => `<option value="${c.id}" ${t && t.courseId === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>วันที่</label><input type="date" id="tdD" value="${escapeHTML(t?.date || todayISO)}"></div>
+        <div class="field"><label>เวลา</label><input type="time" id="tdTm" value="${escapeHTML(t?.time || '12:00')}"></div>
+        <div class="flex gap-2 justify-end">
+          <button class="btn-soft" onclick="closeFormModal()">ยกเลิก</button>
+          <button class="btn-blue" onclick="saveNewTodo('${editId || ''}')">${t ? 'บันทึก' : 'เพิ่ม'}</button>
+        </div>`);
+    }
+    function saveNewTodo(editId) {
+      const title = document.getElementById('tdT').value.trim();
+      if (!title) { showToast('กรุณากรอกชื่องาน'); return; }
+      const courseId = document.getElementById('tdC').value;
+      const date = document.getElementById('tdD').value || '2026-12-01';
+      const time = document.getElementById('tdTm').value || '12:00';
+      if (editId) {
+        const t = state.todos.find(x => x.id === editId);
+        if (t) {
+          t.title = title;
+          t.courseId = courseId;
+          t.date = date;
+          t.time = time;
+        }
+        saveState(); closeFormModal(); renderTodos();
+        showToast('บันทึกการแก้ไขงานแล้ว');
+      } else {
+        state.todos.push({
+          id: 't_' + Date.now(),
+          title,
+          courseId,
+          date,
+          time,
+          done: false
+        });
+        saveState(); closeFormModal(); renderTodos();
+        showToast('เพิ่มรายการงานแล้ว');
+      }
+    }
+        const course = state.courses.find(c => c.id === t.courseId);
+        const code = course ? course.code : 'TASK';
+        const dateShort = (t.date || '').slice(5).replace('-', '/');
+        return `
+          <div class="task-row">
+            <div class="min-w-0 flex-1 cursor-pointer" onclick="openTodoModal('${t.id}')" style="${t.done ? 'opacity:.52;' : ''}" title="แตะเพื่อแก้ไขงาน">
+              <div class="font-semibold text-sm truncate" style="${t.done ? 'text-decoration:line-through;' : ''}">${escapeHTML(t.title)}</div>
+              <div class="text-xs mt-0.5" style="color:var(--text-muted);">${escapeHTML(code)} • ${escapeHTML(dateShort)} ${escapeHTML(t.time || '')}</div>
+            </div>
+            <div class="task-actions">
+              <button class="task-icon-btn" onclick="openTodoModal('${t.id}')" title="แก้ไขงาน">${ICONS.pencil}</button>
+              <button class="task-icon-btn" onclick="exportSingleICS('${t.id}')" title="ส่งออกปฏิทิน">${ICONS.calSmall}</button>
+              <button class="task-icon-btn" onclick="deleteTodo('${t.id}')" title="ลบงาน">${ICONS.trash}</button>
+              <button class="task-check-circle ${t.done ? 'checked' : ''}" onclick="toggleTodo('${t.id}')" aria-label="สลับสถานะงาน">
+                ${t.done ? ICONS.check : ''}
+              </button>
+            </div>
+          </div>`;
+      };
         : '';
       const floatStyle = snBarDock === 'float' ? `style="left:${Math.round(snBarPos.x)}px;top:${Math.round(snBarPos.y)}px;"` : '';
       const subModeLabel = isView
