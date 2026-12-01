@@ -5929,28 +5929,6 @@
       const stagePadClass = showDockBar
         ? (snBarDock === 'right' ? 'pad-right' : snBarDock === 'left' ? 'pad-left' : snBarDock === 'top' ? 'pad-top' : '')
         : '';
-      const floatStyle = snBarDock === 'float' ? `style="left:${Math.round(snBarPos.x)}px;top:${Math.round(snBarPos.y)}px;"` : '';
-      const subModeLabel = isView
-      const time = document.getElementById('tdTm').value || '12:00';
-        state.todos.push({
-          id: 't_' + Date.now(),
-          title,
-          courseId,
-          date,
-          time,
-          done: false
-        });
-        saveState(); closeFormModal(); renderTodos();
-        showToast('เพิ่มรายการงานแล้ว');
-      }
-    }
-        const course = state.courses.find(c => c.id === t.courseId);
-        const code = course ? course.code : 'TASK';
-        const dateShort = (t.date || '').slice(5).replace('-', '/');
-        return `
-          <div class="task-row">
-            <div class="min-w-0 flex-1 cursor-pointer" onclick="openTodoModal('${t.id}')" style="${t.done ? 'opacity:.52;' : ''}" title="แตะเพื่อแก้ไขงาน">
-              <div class="font-semibold text-sm truncate" style="${t.done ? 'text-decoration:line-through;' : ''}">${escapeHTML(t.title)}</div>
               <div class="text-xs mt-0.5" style="color:var(--text-muted);">${escapeHTML(code)} • ${escapeHTML(dateShort)} ${escapeHTML(t.time || '')}</div>
             </div>
             <div class="task-actions">
