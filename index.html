@@ -5929,6 +5929,67 @@
       const stagePadClass = showDockBar
         ? (snBarDock === 'right' ? 'pad-right' : snBarDock === 'left' ? 'pad-left' : snBarDock === 'top' ? 'pad-top' : '')
         : '';
+          date,
+          time,
+          done: false
+        });
+        saveState(); closeFormModal(); renderTodos();
+        showToast(&apos;เพิ่มรายการงานแล้ว&apos;);
+      }
+    }
+BarDock === 'left' ? 'pad-left' : snBarDock === 'top' ? 'pad-top' : '')
+      const renderTaskRow = (t) => {
+    function openTodoModal(editId) {
+      const t = editId ? state.todos.find(x => x.id === editId) : null;
+      const now = new Date();
+      const todayISO = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      showFormModal(`
+        <h3 class="text-lg font-bold m-0 mb-3">${t ? 'แก้ไขงาน / วันสอบ' : 'เพิ่มงาน / วันสอบ'}</h3>
+        <div class="field"><label>ชื่องาน</label><input id="tdT" value="${escapeHTML(t?.title || '')}" placeholder="เช่น TEST : บทที่ 2"></div>
+        <div class="field"><label>วิชา</label><select id="tdC">${state.courses.map(c => `<option value="${c.id}" ${t && t.courseId === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}</select></div>
+        <div class="field"><label>วันที่</label><input type="date" id="tdD" value="${escapeHTML(t?.date || todayISO)}"></div>
+        <div class="field"><label>เวลา</label><input type="time" id="tdTm" value="${escapeHTML(t?.time || '12:00')}"></div>
+        <div class="flex gap-2 justify-end">
+          <button class="btn-soft" onclick="closeFormModal()">ยกเลิก</button>
+          <button class="btn-blue" onclick="saveNewTodo('${editId || ''}')">${t ? 'บันทึก' : 'เพิ่ม'}</button>
+        </div>`);
+    }
+    function saveNewTodo(editId) {
+      const title = document.getElementById('tdT').value.trim();
+      if (!title) { showToast('กรุณากรอกชื่องาน'); return; }
+      const courseId = document.getElementById('tdC').value;
+      const date = document.getElementById('tdD').value || '2026-12-01';
+      const time = document.getElementById('tdTm').value || '12:00';
+      if (editId) {
+        const t = state.todos.find(x => x.id === editId);
+        if (t) {
+          t.title = title;
+          t.courseId = courseId;
+          t.date = date;
+          t.time = time;
+        }
+        saveState(); closeFormModal(); renderTodos();
+        showToast('บันทึกการแก้ไขงานแล้ว');
+      } else {
+        state.todos.push({
+          id: 't_' + Date.now(),
+          title,
+          courseId,
+          date,
+          time,
+          done: false
+        });
+        saveState(); closeFormModal(); renderTodos();
+        showToast('เพิ่มรายการงานแล้ว');
+      }
+    }
+        const course = state.courses.find(c => c.id === t.courseId);
+        const code = course ? course.code : 'TASK';
+        const dateShort = (t.date || '').slice(5).replace('-', '/');
+        return `
+          <div class="task-row">
+            <div class="min-w-0 flex-1 cursor-pointer" onclick="openTodoModal('${t.id}')" style="${t.done ? 'opacity:.52;' : ''}" title="แตะเพื่อแก้ไขงาน">
+              <div class="font-semibold text-sm truncate" style="${t.done ? 'text-decoration:line-through;' : ''}">${escapeHTML(t.title)}</div>
               <div class="text-xs mt-0.5" style="color:var(--text-muted);">${escapeHTML(code)} • ${escapeHTML(dateShort)} ${escapeHTML(t.time || '')}</div>
             </div>
             <div class="task-actions">
@@ -8803,4 +8864,3 @@
 
 </body>
 </html>
-
