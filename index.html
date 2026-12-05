@@ -270,6 +270,15 @@
       cursor: grab;
     }
     .bs-book.dragging-book { opacity: 0.45; transform: scale(0.95); }
+    .bs-book.drag-insert-left { box-shadow: -4px 0 0 0 var(--blue), 0 6px 16px rgba(15, 23, 42, 0.14); }
+    .bs-book.drag-insert-right { box-shadow: 4px 0 0 0 var(--blue), 0 6px 16px rgba(15, 23, 42, 0.14); }
+    .bs-drag-ghost {
+      position: fixed; z-index: 200; pointer-events: none; opacity: 0.92;
+      transform: translate(-50%, -55%) scale(1.08) rotate(-2deg);
+      box-shadow: 0 22px 44px rgba(15, 23, 42, 0.28), 0 0 0 2px var(--blue);
+      transition: none !important;
+    }
+
     .bs-book-badge {
       position: absolute; top: 7px; width: 24px; height: 24px; border-radius: 50%; border: none;
       background: rgba(255, 255, 255, 0.94); color: #16181d; display: grid; place-items: center;
@@ -921,6 +930,9 @@
       font-weight: 600; opacity: 0; pointer-events: none; transition: all 0.25s ease; white-space: nowrap;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  
+    @keyframes spinSync { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .syncing svg { animation: spinSync 1s linear infinite; color: var(--accent, #5c7ea8); }
   </style>
 </head>
 <body>
@@ -951,6 +963,9 @@
       <button class="icon-btn" title="ส่งออกปฏิทิน (.ics)" onclick="exportAllICS()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
         <span class="badge" id="todoBadge">0</span>
+      </button>
+      <button class="icon-btn" id="syncSheetBtn" title="ซิงก์ข้อมูล Google Sheets" onclick="syncFromGoogleSheet(false)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
       </button>
       <button class="icon-btn" title="สำรองข้อมูล (.json)" onclick="exportBackup()">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -1512,6 +1527,8 @@
     let bsCourseSearch = '';
     let draggedBookId = null;
     let tmpBookTheme = 'bc-ivory';
+    let tmpBookAddMode = 'pdf';
+    let bsJustDragged = false;
     let pdfReader = { bookId: null, pdfDoc: null, pages: [] };
 
     // Tasks State
@@ -1932,7 +1949,7 @@
           return `
             <div class="bs-book ${b.coverImg ? '' : themeClass} ${liftedBookId === b.id && !shelfEditMode && !isArmed ? 'lifted' : ''} ${isArmed ? 'move-armed' : ''}" data-book-id="${b.id}" ${bgStyle}
               ondblclick="event.stopPropagation();armBookForMove('${b.id}')"
-              onclick="if(shelfEditMode){openEditPdfCoverModal('${b.id}');}else if(armedMoveBookId==='${b.id}'){armedMoveBookId=null;renderBookshelf();}else if(liftedBookId==='${b.id}'){liftedBookId=null;renderBookshelf();openPdfBook('${b.id}');}else{liftedBookId='${b.id}';renderBookshelf();}">
+              onclick="if(bsJustDragged){return;}if(shelfEditMode){openEditPdfCoverModal('${b.id}');}else if(armedMoveBookId==='${b.id}'){armedMoveBookId=null;renderBookshelf();}else if(liftedBookId==='${b.id}'){liftedBookId=null;renderBookshelf();openPdfBook('${b.id}');}else{liftedBookId='${b.id}';renderBookshelf();}">
               ${shelfEditMode ? `
                 <button type="button" class="bs-book-badge" style="left:7px;color:#e11d48;" onclick="event.stopPropagation();deletePdfBook('${b.id}')">×</button>
                 <button type="button" class="bs-book-badge" style="right:7px;" onclick="event.stopPropagation();openEditPdfCoverModal('${b.id}')">✎</button>
@@ -1954,46 +1971,113 @@
       books.forEach(el => {
         const bid = el.dataset.bookId;
         el.onpointerdown = e => {
-          if (armedMoveBookId !== bid) return;
-          draggedBookId = bid;
-          el.classList.add('dragging-book');
-          const onMove = ev => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          if (e.target.closest('.bs-book-badge')) return;
+
+          const startX = e.clientX, startY = e.clientY;
+          let isDragging = false;
+          let holdTimer = null;
+          let ghost = null;
+          let dropSide = 'right';
+          let lastTargetBook = null;
+          let lastTargetRow = null;
+
+          const clearIndicators = () => {
             rows.forEach(r => r.classList.remove('drag-over'));
-            const hit = document.elementFromPoint(ev.clientX, ev.clientY);
-            const row = hit?.closest?.('.bs-items-row[data-shelf]');
-            if (row) row.classList.add('drag-over');
+            books.forEach(b => b.classList.remove('drag-insert-left', 'drag-insert-right'));
           };
-          const onUp = ev => {
+
+          const beginDrag = (cx, cy) => {
+            isDragging = true;
+            bsJustDragged = true;
+            draggedBookId = bid;
+            liftedBookId = null;
+            el.classList.add('dragging-book');
+            if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) {} }
+
+            ghost = el.cloneNode(true);
+            ghost.classList.remove('dragging-book', 'lifted', 'move-armed');
+            ghost.classList.add('bs-drag-ghost');
+            ghost.style.left = cx + 'px';
+            ghost.style.top = cy + 'px';
+            document.body.appendChild(ghost);
+          };
+
+          if (armedMoveBookId === bid) {
+            beginDrag(startX, startY);
+          } else {
+            holdTimer = setTimeout(() => beginDrag(startX, startY), 320);
+          }
+
+          const onMove = ev => {
+            const cx = ev.clientX, cy = ev.clientY;
+            if (!isDragging) {
+              if (holdTimer && Math.hypot(cx - startX, cy - startY) > 10) {
+                clearTimeout(holdTimer);
+                holdTimer = null;
+              }
+              return;
+            }
+            if (ev.cancelable) ev.preventDefault();
+            if (ghost) {
+              ghost.style.left = cx + 'px';
+              ghost.style.top = cy + 'px';
+            }
+            clearIndicators();
+            const hit = document.elementFromPoint(cx, cy);
+            const row = hit?.closest?.('.bs-items-row[data-shelf]');
+            const tBook = hit?.closest?.('.bs-book[data-book-id]');
+            lastTargetRow = row || null;
+            lastTargetBook = (tBook && tBook.dataset.bookId !== bid) ? tBook : null;
+
+            if (lastTargetRow) lastTargetRow.classList.add('drag-over');
+            if (lastTargetBook) {
+              const rect = lastTargetBook.getBoundingClientRect();
+              dropSide = cx < (rect.left + rect.width / 2) ? 'left' : 'right';
+              lastTargetBook.classList.add(dropSide === 'left' ? 'drag-insert-left' : 'drag-insert-right');
+            }
+          };
+
+          const onUp = () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+
+            if (!isDragging) return;
+            if (ghost) { ghost.remove(); ghost = null; }
             el.classList.remove('dragging-book');
-            rows.forEach(r => r.classList.remove('drag-over'));
-            const hit = document.elementFromPoint(ev.clientX, ev.clientY);
-            const targetBookEl = hit?.closest?.('.bs-book[data-book-id]');
-            const targetRow = hit?.closest?.('.bs-items-row[data-shelf]');
-            if (targetRow && draggedBookId) {
-              const targetShelf = Number(targetRow.dataset.shelf) || 0;
+            clearIndicators();
+
+            if (lastTargetRow && draggedBookId) {
+              const targetShelf = Number(lastTargetRow.dataset.shelf) || 0;
               const idx = state.pdfBooks.findIndex(x => x.id === draggedBookId);
               if (idx > -1) {
                 const [moved] = state.pdfBooks.splice(idx, 1);
                 moved.shelf = targetShelf;
-                if (targetBookEl && targetBookEl.dataset.bookId !== draggedBookId) {
-                  const tIdx = state.pdfBooks.findIndex(x => x.id === targetBookEl.dataset.bookId);
-                  if (tIdx > -1) state.pdfBooks.splice(tIdx, 0, moved);
-                  else state.pdfBooks.push(moved);
+                if (lastTargetBook) {
+                  const tIdx = state.pdfBooks.findIndex(x => x.id === lastTargetBook.dataset.bookId);
+                  if (tIdx > -1) {
+                    state.pdfBooks.splice(dropSide === 'left' ? tIdx : tIdx + 1, 0, moved);
+                  } else {
+                    state.pdfBooks.push(moved);
+                  }
                 } else {
                   state.pdfBooks.push(moved);
                 }
                 saveState();
-                showToast('ย้ายหนังสือเรียบร้อยแล้ว');
+                showToast('ย้ายตำแหน่งหนังสือแล้ว');
               }
             }
             draggedBookId = null;
             armedMoveBookId = null;
             renderBookshelf();
+            setTimeout(() => { bsJustDragged = false; }, 120);
           };
-          window.addEventListener('pointermove', onMove);
+
+          window.addEventListener('pointermove', onMove, { passive: false });
           window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
         };
       });
     }
@@ -2004,16 +2088,40 @@
       if (btn) btn.classList.add('active');
     }
 
+    function setTmpBookAddMode(mode) {
+      tmpBookAddMode = mode;
+      document.querySelectorAll('.vid-side-btn[data-book-mode]').forEach(b => b.classList.toggle('active', b.dataset.bookMode === mode));
+      document.getElementById('bsAddPdfSection')?.classList.toggle('hidden', mode !== 'pdf');
+      document.getElementById('bsAddLinkSection')?.classList.toggle('hidden', mode !== 'link');
+    }
+
     function openAddPdfBookModal(shelf = 0) {
       tmpBookTheme = BOOK_THEMES[(state.pdfBooks || []).length % BOOK_THEMES.length].id;
+      tmpBookAddMode = 'pdf';
       showFormModal(`
-        <h3 class="text-lg font-bold m-0 mb-4">เพิ่มหนังสือ PDF</h3>
-        <div class="field">
-          <label>ไฟล์ PDF</label>
-          <label class="file-pick-row">
-            <span class="text-sm font-semibold" id="pdfPickLbl">แตะเพื่อเลือกไฟล์ .pdf</span>
-            <input type="file" accept="application/pdf,.pdf" id="pdfFileInput" class="hidden" onchange="if(this.files[0])document.getElementById('pdfPickLbl').textContent=this.files[0].name;">
-          </label>
+        <h3 class="text-lg font-bold m-0 mb-3">เพิ่มหนังสือลงชั้น</h3>
+        <div class="vid-side-seg mb-3">
+          <button type="button" class="vid-side-btn active" data-book-mode="pdf" onclick="setTmpBookAddMode('pdf')">อัปโหลดไฟล์ PDF</button>
+          <button type="button" class="vid-side-btn" data-book-mode="link" onclick="setTmpBookAddMode('link')">ใส่ลิงก์ (URL)</button>
+        </div>
+        <div id="bsAddPdfSection">
+          <div class="field">
+            <label>ไฟล์ PDF</label>
+            <label class="file-pick-row">
+              <span class="text-sm font-semibold" id="pdfPickLbl">แตะเพื่อเลือกไฟล์ .pdf</span>
+              <input type="file" accept="application/pdf,.pdf" id="pdfFileInput" class="hidden" onchange="if(this.files[0])document.getElementById('pdfPickLbl').textContent=this.files[0].name;">
+            </label>
+          </div>
+        </div>
+        <div id="bsAddLinkSection" class="hidden">
+          <div class="field">
+            <label>ชื่อหนังสือ / เอกสาร</label>
+            <input id="pdfLinkTitle" placeholder="เช่น ชีทสรุปฟิสิกส์ บทที่ 1">
+          </div>
+          <div class="field">
+            <label>ลิงก์ (Google Drive, PDF ออนไลน์, เว็บไซต์)</label>
+            <input id="pdfLinkUrl" placeholder="https://drive.google.com/file/d/...">
+          </div>
         </div>
         <div class="field">
           <label>รูปหน้าปก (ไม่บังคับ)</label>
@@ -2035,12 +2143,36 @@
     }
 
     async function saveNewPdfBook(shelf) {
-      const file = document.getElementById('pdfFileInput')?.files?.[0];
-      if (!file) { showToast('กรุณาเลือกไฟล์ .pdf ก่อน'); return; }
-      const title = file.name.replace(/\.pdf$/i, '');
       const coverFile = document.getElementById('pdfCoverInput')?.files?.[0];
       const coverImg = coverFile ? await compressImageDataUrl(coverFile, 420) : '';
       const id = 'pdf_' + Date.now();
+
+      if (tmpBookAddMode === 'link') {
+        const rawUrl = (document.getElementById('pdfLinkUrl')?.value || '').trim();
+        if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+          showToast('กรุณาวางลิงก์ที่ขึ้นต้นด้วย https://');
+          return;
+        }
+        const title = (document.getElementById('pdfLinkTitle')?.value || '').trim() || 'เอกสารลิงก์';
+        state.pdfBooks.push({
+          id,
+          type: 'link',
+          url: rawUrl,
+          courseId: shelfActiveCourseId || '',
+          tag: shelfActiveCourseId ? (shelfActiveTag || 'book') : 'book',
+          title,
+          shelf,
+          coverImg,
+          coverTheme: tmpBookTheme,
+          customPages: null
+        });
+        saveState(); closeFormModal(); renderBookshelf(); showToast('เพิ่มหนังสือแบบลิงก์แล้ว');
+        return;
+      }
+
+      const file = document.getElementById('pdfFileInput')?.files?.[0];
+      if (!file) { showToast('กรุณาเลือกไฟล์ .pdf ก่อน'); return; }
+      const title = file.name.replace(/\.pdf$/i, '');
       const db = await openPdfDB();
       await new Promise((res, rej) => {
         const tx = db.transaction('pdfs', 'readwrite');
@@ -2050,6 +2182,7 @@
       });
       state.pdfBooks.push({
         id,
+        type: 'pdf',
         courseId: shelfActiveCourseId || '',
         tag: shelfActiveCourseId ? (shelfActiveTag || 'book') : 'book',
         title,
@@ -2065,8 +2198,13 @@
       const b = state.pdfBooks.find(x => x.id === bookId);
       if (!b) return;
       tmpBookTheme = b.coverTheme || 'bc-ivory';
+      const isLink = b.type === 'link';
       showFormModal(`
-        <h3 class="text-lg font-bold m-0 mb-4">ตกแต่งหน้าปก</h3>
+        <h3 class="text-lg font-bold m-0 mb-4">${isLink ? 'แก้ไขหนังสือ (ลิงก์)' : 'ตกแต่งหน้าปก'}</h3>
+        ${isLink ? `
+          <div class="field"><label>ชื่อหนังสือ</label><input id="editPdfTitle" value="${escapeHTML(b.title || '')}"></div>
+          <div class="field"><label>ลิงก์ (URL)</label><input id="editPdfUrl" value="${escapeHTML(b.url || '')}"></div>
+        ` : ''}
         <div class="field">
           <label>เปลี่ยนรูปหน้าปก</label>
           <label class="file-pick-row">
@@ -2100,9 +2238,15 @@
       const b = state.pdfBooks.find(x => x.id === bookId);
       if (!b) return;
       b.coverTheme = tmpBookTheme;
+      if (b.type === 'link') {
+        const newTitle = (document.getElementById('editPdfTitle')?.value || '').trim();
+        const newUrl = (document.getElementById('editPdfUrl')?.value || '').trim();
+        if (newTitle) b.title = newTitle;
+        if (newUrl && /^https?:\/\//i.test(newUrl)) b.url = newUrl;
+      }
       const coverFile = document.getElementById('editPdfCoverInput')?.files?.[0];
       if (coverFile) b.coverImg = await compressImageDataUrl(coverFile, 420);
-      saveState(); closeFormModal(); renderBookshelf(); showToast('อัปเดตหน้าปกแล้ว');
+      saveState(); closeFormModal(); renderBookshelf(); showToast('อัปเดตหนังสือแล้ว');
     }
 
     async function deletePdfBook(bookId) {
@@ -2119,6 +2263,27 @@
     async function openPdfBook(bookId) {
       const book = state.pdfBooks.find(b => b.id === bookId);
       if (!book) return;
+      if (book.type === 'link' && book.url) {
+        const gdMatch = book.url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([A-Za-z0-9_-]{10,})/);
+        if (gdMatch) {
+          const previewUrl = `https://drive.google.com/file/d/${encodeURIComponent(gdMatch[1])}/preview`;
+          const modal = document.getElementById('pdfReaderModal');
+          modal.classList.remove('hidden');
+          modal.innerHTML = `
+            <div class="pdf-reader-bar">
+              <div class="flex items-center gap-2 min-w-0">
+                <button class="btn-soft" onclick="closePdfReader()">‹ กลับ</button>
+                <strong class="text-sm truncate">${escapeHTML(book.title)}</strong>
+              </div>
+              <a class="btn-blue" style="padding:7px 14px;font-size:12.5px;text-decoration:none;" href="${escapeHTML(book.url)}" target="_blank" rel="noopener">เปิดในแท็บใหม่ ↗</a>
+            </div>
+            <iframe src="${escapeHTML(previewUrl)}" style="flex:1;width:100%;border:none;background:#fff;" allow="autoplay"></iframe>`;
+        } else {
+          window.open(book.url, '_blank', 'noopener');
+          showToast('เปิดลิงก์ในแท็บใหม่แล้ว');
+        }
+        return;
+      }
       const modal = document.getElementById('pdfReaderModal');
       modal.classList.remove('hidden');
       modal.innerHTML = `<div class="pdf-reader-bar"><strong>${escapeHTML(book.title)}</strong><button class="btn-soft" onclick="closePdfReader()">ปิด</button></div><div class="flex-1 grid place-items-center text-sm" style="color:var(--text-muted);">กำลังเปิดไฟล์ PDF...</div>`;
@@ -4235,6 +4400,17 @@
       }
       saveState(); closeFormModal(); renderModeContent();
       showToast(editIdx >= 0 ? 'อัปเดตแฟลชการ์ดแล้ว' : 'เพิ่มแฟลชการ์ดแล้ว');
+      if (editIdx < 0) {
+        const activeC = state.courses.find(x => x.id === activeCourseId);
+        SheetAPI.add('Flashcards', {
+          Course: activeC ? activeC.code : '',
+          Folder: f.name || '',
+          Front: front,
+          Back: back,
+          Tag: tag,
+          Video_URL: video ? video.url : ''
+        }).catch(err => console.warn('Sheet add Flashcard error:', err));
+      }
     }
 
     function deleteFlashcard(idx) {
@@ -4271,6 +4447,19 @@
       if (!f.quiz) f.quiz = [];
       f.quiz.push({ q, opts, ans, tag });
       saveState(); closeFormModal(); renderModeContent(); showToast('เพิ่มข้อสอบแล้ว');
+      const activeC = state.courses.find(x => x.id === activeCourseId);
+      SheetAPI.add('Quiz', {
+        Course: activeC ? activeC.code : '',
+        Folder: f.name || '',
+        Question: q,
+        Option_A: opts[0] || '',
+        Option_B: opts[1] || '',
+        Option_C: opts[2] || '',
+        Option_D: opts[3] || '',
+        Answer_Index: ans,
+        Explanation: '',
+        Tag: tag
+      }).catch(err => console.warn('Sheet add Quiz error:', err));
     }
 
     // ==================== GRADES ====================
@@ -4324,12 +4513,21 @@
       const c = state.courses.find(x => x.id === cid);
       if (!c) return;
       if (!c.grades) c.grades = [];
-      c.grades.push({
+      const newGrade = {
         title: (document.getElementById('gT')?.value || '').trim() || 'สอบย่อย',
         score: Number(document.getElementById('gS')?.value) || 0,
         max: Number(document.getElementById('gM')?.value) || 10
-      });
+      };
+      c.grades.push(newGrade);
       saveState(); closeFormModal(); renderGradesOverview();
+      SheetAPI.add('Grades', {
+        Course: c.code || c.name,
+        Assessment_Name: newGrade.title,
+        Score: newGrade.score,
+        Max_Score: newGrade.max,
+        Date: new Date().toISOString().slice(0, 10),
+        Notes: ''
+      }).catch(err => console.warn('Sheet add Grade error:', err));
       if (activeCourseId === cid && activeMode === 'grades') renderModeContent();
       showToast('เพิ่มคะแนนแล้ว');
     }
@@ -4554,11 +4752,20 @@
 
     function toggleTodo(id) {
       const t = state.todos.find(x => x.id === id);
-      if (t) { t.done = !t.done; saveState(); renderTodos(); }
+      if (t) {
+        t.done = !t.done; saveState(); renderTodos();
+        SheetAPI.update('Tasks', {
+          idField: 'Task_ID',
+          idValue: t.id,
+          data: { Status: t.done ? 'Done' : 'Pending' }
+        }).catch(err => console.warn('Sheet toggle Todo error:', err));
+      }
     }
     function deleteTodo(id) {
       state.todos = state.todos.filter(x => x.id !== id);
       saveState(); renderTodos(); showToast('ลบงานแล้ว');
+      SheetAPI.remove('Tasks', { idField: 'Task_ID', idValue: id })
+        .catch(err => console.warn('Sheet delete Todo error:', err));
     }
 
     function openTodoModal(editId) {
@@ -4613,11 +4820,30 @@
       const title = (document.getElementById('tdT')?.value || '').trim();
       const date = document.getElementById('tdD')?.value || new Date().toISOString().slice(0, 10);
       if (!title) { showToast('กรุณากรอกชื่องาน'); return; }
+      const selCourse = state.courses.find(c => c.id === modalSelectedCourseId);
+      const courseCode = selCourse ? selCourse.code : '';
       if (editId) {
         const t = state.todos.find(x => x.id === editId);
-        if (t) { t.title = title; t.courseId = modalSelectedCourseId; t.date = date; }
+        if (t) {
+          t.title = title; t.courseId = modalSelectedCourseId; t.date = date;
+          SheetAPI.update('Tasks', {
+            idField: 'Task_ID',
+            idValue: t.id,
+            data: { Course: courseCode, Title: title, Due_Date: date, Status: t.done ? 'Done' : 'Pending' }
+          }).catch(err => console.warn('Sheet update Todo error:', err));
+        }
       } else {
-        state.todos.push({ id: 't_' + Date.now(), title, courseId: modalSelectedCourseId, date, time: '12:00', done: false });
+        const newId = 'TASK-' + Date.now();
+        state.todos.push({ id: newId, title, courseId: modalSelectedCourseId, date, time: '12:00', done: false });
+        SheetAPI.add('Tasks', {
+          Task_ID: newId,
+          Course: courseCode,
+          Title: title,
+          Due_Date: date,
+          Due_Time: '12:00',
+          Status: 'Pending',
+          Notes: ''
+        }).catch(err => console.warn('Sheet add Todo error:', err));
       }
       saveState(); closeFormModal(); renderTodos(); showToast(editId ? 'อัปเดตงานแล้ว' : 'เพิ่มงานแล้ว');
     }
@@ -4847,11 +5073,181 @@
       }
     });
 
+
+    // ==================== GOOGLE SHEETS SYNC ====================
+    const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbw6PHNvgSZVvSZBCfmnqX6eEtW2ldSx1nQUgmN3bcsreqiCS3yCeZcLQ_Ouj94XzyFJEg/exec';
+
+    const SheetAPI = {
+      async loadAll() {
+        const res = await fetch(SHEET_API_URL);
+        const json = await res.json();
+        if (json.status !== 'success') throw new Error(json.message || 'Load failed');
+        return json.data;
+      },
+      async add(sheetName, data) {
+        const res = await fetch(SHEET_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'add', sheet: sheetName, data })
+        });
+        return await res.json();
+      },
+      async update(sheetName, { rowNumber, idField, idValue, data }) {
+        const res = await fetch(SHEET_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'update', sheet: sheetName, rowNumber, idField, idValue, data })
+        });
+        return await res.json();
+      },
+      async remove(sheetName, { rowNumber, idField, idValue }) {
+        const res = await fetch(SHEET_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', sheet: sheetName, rowNumber, idField, idValue })
+        });
+        return await res.json();
+      }
+    };
+
+    function findCourseBySheetKey(key) {
+      if (!key) return state.courses[0] || null;
+      const k = String(key).trim().toLowerCase();
+      return state.courses.find(c =>
+        (c.code && c.code.toLowerCase() === k) ||
+        (c.id && c.id.toLowerCase() === k) ||
+        (c.name && c.name.toLowerCase() === k)
+      ) || state.courses[0] || null;
+    }
+
+    function ensureFolder(course, folderName) {
+      if (!course.folders) course.folders = [];
+      const targetName = (folderName || 'ทั่วไป').trim();
+      let f = course.folders.find(x => (x.name || '').trim().toLowerCase() === targetName.toLowerCase());
+      if (!f) {
+        f = { id: 'f_sh_' + Date.now() + '_' + Math.floor(Math.random() * 1000), name: targetName, color: '#5c7ea8', summary: '', flashcards: [], quiz: [] };
+        course.folders.push(f);
+      }
+      return f;
+    }
+
+    async function syncFromGoogleSheet(silent = false) {
+      const btn = document.getElementById('syncSheetBtn');
+      if (btn) btn.classList.add('syncing');
+      try {
+        const data = await SheetAPI.loadAll();
+        let addedCount = 0;
+
+        // 1. Flashcards
+        if (Array.isArray(data.Flashcards)) {
+          data.Flashcards.forEach(row => {
+            const front = String(row.Front || '').trim();
+            const back = String(row.Back || '').trim();
+            const rawVid = String(row.Video_URL || '').trim();
+            if (!front && !back && !rawVid) return;
+            const c = findCourseBySheetKey(row.Course);
+            if (!c) return;
+            const f = ensureFolder(c, row.Folder);
+            if (!f.flashcards) f.flashcards = [];
+            const exists = f.flashcards.some(fc => (fc.front || '') === front && (fc.back || '') === back);
+            if (!exists) {
+              let video = null;
+              if (rawVid && typeof parseVideoUrl === 'function') {
+                const parsed = parseVideoUrl(rawVid);
+                if (parsed) video = { sourceType: parsed.sourceType, videoId: parsed.videoId, url: parsed.url, side: 'front', ratio: '16:9', zoom: 100, panX: 0, panY: 0 };
+              }
+              f.flashcards.push({ front, back, tag: String(row.Tag || '').trim(), video });
+              addedCount++;
+            }
+          });
+        }
+
+        // 2. Quiz
+        if (Array.isArray(data.Quiz)) {
+          data.Quiz.forEach(row => {
+            const q = String(row.Question || '').trim();
+            if (!q) return;
+            const opts = [row.Option_A, row.Option_B, row.Option_C, row.Option_D].map(x => String(x || '').trim()).filter(Boolean);
+            if (opts.length < 2) return;
+            const ans = Math.max(0, Math.min(opts.length - 1, Number(row.Answer_Index) || 0));
+            const c = findCourseBySheetKey(row.Course);
+            if (!c) return;
+            const f = ensureFolder(c, row.Folder);
+            if (!f.quiz) f.quiz = [];
+            const exists = f.quiz.some(qz => (qz.q || '') === q);
+            if (!exists) {
+              f.quiz.push({ q, opts, ans, tag: String(row.Tag || '').trim(), explanation: String(row.Explanation || '').trim() });
+              addedCount++;
+            }
+          });
+        }
+
+        // 3. Grades
+        if (Array.isArray(data.Grades)) {
+          data.Grades.forEach(row => {
+            const title = String(row.Assessment_Name || '').trim();
+            if (!title) return;
+            const c = findCourseBySheetKey(row.Course);
+            if (!c) return;
+            if (!c.grades) c.grades = [];
+            const score = Number(row.Score) || 0;
+            const max = Number(row.Max_Score) || 100;
+            const exists = c.grades.some(g => g.title === title && Number(g.score) === score && Number(g.max) === max);
+            if (!exists) {
+              c.grades.push({ title, score, max });
+              addedCount++;
+            }
+          });
+        }
+
+        // 4. Tasks
+        if (Array.isArray(data.Tasks)) {
+          data.Tasks.forEach(row => {
+            const title = String(row.Title || '').trim();
+            if (!title) return;
+            const tid = String(row.Task_ID || '').trim() || ('TASK_SH_' + row._row);
+            const c = findCourseBySheetKey(row.Course);
+            const done = String(row.Status || '').trim().toLowerCase() === 'done';
+            const date = String(row.Due_Date || '').trim() || new Date().toISOString().slice(0, 10);
+            const time = String(row.Due_Time || '').trim() || '12:00';
+            const existing = state.todos.find(t => t.id === tid);
+            if (existing) {
+              existing.title = title;
+              existing.courseId = c ? c.id : existing.courseId;
+              existing.date = date;
+              existing.time = time;
+              existing.done = done;
+            } else {
+              state.todos.push({ id: tid, title, courseId: c ? c.id : (state.courses[0]?.id || 'bio'), date, time, done });
+              addedCount++;
+            }
+          });
+        }
+
+        saveState();
+        updateTodoBadge();
+        if (typeof renderHome === 'function') renderHome();
+        if (typeof renderGradesOverview === 'function') renderGradesOverview();
+        if (typeof renderTodos === 'function') renderTodos();
+        if (activeCourseId && typeof renderModeContent === 'function') renderModeContent();
+
+        if (!silent) {
+          showToast(addedCount > 0 ? `ซิงก์ Google Sheets สำเร็จ (+${addedCount} รายการใหม่)` : 'ซิงก์ Google Sheets แล้ว (ข้อมูลเป็นปัจจุบัน)');
+        }
+      } catch (err) {
+        console.error('Google Sheets sync error:', err);
+        if (!silent) showToast('ซิงก์ Google Sheets ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ต');
+      } finally {
+        if (btn) btn.classList.remove('syncing');
+      }
+    }
+
     // Init App
     try {
       initTheme();
       updateTodoBadge();
       renderHome();
+      syncFromGoogleSheet(true);
     } catch (err) {
       console.error('Study Hub init error:', err);
     }
