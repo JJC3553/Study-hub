@@ -912,9 +912,9 @@
     /* Bottom Floating Nav */
     .bottom-nav {
       position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
-      z-index: 50; width: calc(100% - 28px); max-width: 440px; background: rgba(255, 255, 255, 0.94);
+      z-index: 50; width: calc(100% - 28px); max-width: 490px; background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid var(--border);
-      border-radius: 999px; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr);
+      border-radius: 999px; padding: 6px; display: grid; grid-template-columns: repeat(5, 1fr);
       box-shadow: 0 10px 34px rgba(15, 23, 42, 0.11);
     }
     body.dark .bottom-nav { background: rgba(24, 27, 34, 0.94); }
@@ -935,6 +935,397 @@
   
     @keyframes spinSync { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .syncing svg { animation: spinSync 1s linear infinite; color: var(--accent, #5c7ea8); }
+
+    /* ==================== UPGRADED FLASHCARDS V5 (SCOPED .fc2-) ==================== */
+    :root {
+      --fc2-back-card: #eef4fb;
+      --fc2-back-border: #dce7f5;
+      --fc2-sage: #4f8a5b;
+      --fc2-sage-soft: #eaf4ec;
+      --fc2-rose: #c46b75;
+      --fc2-rose-soft: #faeef0;
+    }
+    body.dark {
+      --fc2-back-card: #1c222d;
+      --fc2-back-border: #2a3344;
+      --fc2-sage: #67a874;
+      --fc2-sage-soft: #1b2c20;
+      --fc2-rose: #d9828c;
+      --fc2-rose-soft: #2e1d20;
+    }
+
+    .fc2-hub-root {
+      width: 100%;
+      max-width: 540px;
+      margin: 0 auto;
+      min-height: calc(100vh - 150px);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .fc2-subview { display: flex; flex-direction: column; flex: 1; }
+    .fc2-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 4px 0 12px;
+    }
+    .fc2-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .fc2-title { font-size: 24px; font-weight: 700; letter-spacing: -0.3px; margin: 0; line-height: 1.2; }
+    .fc2-sub { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+    .fc2-icon-btn {
+      width: 38px; height: 38px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); cursor: pointer; transition: all 0.18s ease; flex-shrink: 0;
+    }
+    .fc2-icon-btn:hover { border-color: var(--blue); color: var(--blue); }
+    .fc2-icon-btn.ghost { background: transparent; border-color: transparent; }
+    .fc2-icon-btn.ghost:hover { background: var(--surface-2); }
+
+    .fc2-primary-btn {
+      background: var(--blue); color: #fff; border: none;
+      padding: 10px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; transition: all 0.18s ease; font-family: inherit;
+    }
+    .fc2-primary-btn:hover { background: var(--blue-hover); transform: translateY(-1px); }
+    .fc2-secondary-btn {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      cursor: pointer; transition: all 0.18s ease; font-family: inherit;
+    }
+    .fc2-secondary-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+    /* Picker Controls */
+    .fc2-picker-controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 4px; position: relative; z-index: 35; }
+    .fc2-search-wrap { position: relative; display: flex; align-items: center; width: 100%; }
+    .fc2-search-wrap svg { position: absolute; left: 14px; color: var(--text-muted); pointer-events: none; }
+    .fc2-search-input {
+      width: 100%; padding: 10px 14px 10px 40px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      font-size: 14px; outline: none; font-family: inherit; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .fc2-search-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+
+    /* Vertical Focus Stack 60fps */
+    .fc2-stack-wrap {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: 4px 0 20px; position: relative; z-index: 1; user-select: none; touch-action: pan-x;
+    }
+    .fc2-stack-stage {
+      width: 100%; max-width: 370px; height: 440px;
+      position: relative; display: flex; align-items: center; justify-content: center;
+    }
+    .fc2-stack-card {
+      position: absolute; left: 50%; top: 50%; border-radius: 24px; overflow: hidden;
+      cursor: grab; will-change: transform, width, height, opacity;
+      transition: box-shadow 0.25s ease;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      padding: 20px; border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 10px 30px rgba(22, 24, 29, 0.1);
+    }
+    .fc2-stack-card:active { cursor: grabbing; }
+    .fc2-stack-card.expanding {
+      transform: translate3d(-50%, -50%, 0) scale(1.09) !important;
+      box-shadow: 0 18px 42px rgba(22, 24, 29, 0.18) !important;
+      z-index: 40 !important;
+    }
+    .fc2-pat-blue { background: linear-gradient(145deg, #6b8eb8 0%, #4b6c96 100%); color: #fff; }
+    .fc2-pat-slate { background: linear-gradient(145deg, #64748b 0%, #475569 100%); color: #fff; }
+    .fc2-pat-sage { background: linear-gradient(145deg, #6a9c78 0%, #4b7857 100%); color: #fff; }
+    .fc2-pat-mauve { background: linear-gradient(145deg, #8e7aa8 0%, #6b5885 100%); color: #fff; }
+    .fc2-pat-sand { background: linear-gradient(145deg, #b09575 0%, #8c7254 100%); color: #fff; }
+
+    .fc2-stack-card.has-cover { background-size: cover !important; background-position: center !important; color: #fff; }
+    .fc2-stack-card.has-cover::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(15,17,22,0.03) 0%, rgba(15,17,22,0) 58%, rgba(15,17,22,0.26) 100%);
+      pointer-events: none; z-index: 0;
+    }
+    .fc2-stack-card > * { z-index: 1; }
+    .fc2-deck-top {
+      position: absolute; top: 14px; left: 16px; right: 16px; z-index: 2;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+      transition: opacity 0.2s ease;
+    }
+    .fc2-deck-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .fc2-deck-pill {
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.24); backdrop-filter: blur(4px); color: #fff;
+    }
+    .fc2-deck-actions { display: flex; gap: 4px; }
+    .fc2-mini-btn {
+      width: 28px; height: 28px; border-radius: 50%; border: none;
+      background: rgba(255, 255, 255, 0.22); color: #fff; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s;
+    }
+    .fc2-mini-btn:hover { background: rgba(255, 255, 255, 0.38); }
+    .fc2-br-info {
+      position: absolute; bottom: 14px; right: 16px; z-index: 2;
+      text-align: right; max-width: 82%; opacity: 0.86;
+      transition: opacity 0.2s ease; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.32);
+    }
+    .fc2-br-title { font-size: 13.5px; font-weight: 600; line-height: 1.25; letter-spacing: -0.1px; }
+    .fc2-br-meta { font-size: 11px; font-weight: 500; opacity: 0.88; margin-top: 2px; }
+    .fc2-stack-card:not(.is-center) .fc2-deck-top { opacity: 0; pointer-events: none; }
+    .fc2-stack-card:not(.is-center) { padding: 8px 16px; }
+    .fc2-stack-card:not(.is-center) .fc2-br-info {
+      position: static; text-align: center; max-width: 92%; opacity: 0.96;
+    }
+    .fc2-stack-card:not(.is-center) .fc2-br-title {
+      font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .fc2-stack-card:not(.is-center) .fc2-br-meta { display: none; }
+    .fc2-stack-hint {
+      margin-top: 8px; font-size: 12px; color: var(--text-muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    /* Overview & Rings */
+    .fc2-stats-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 18px 16px; box-shadow: var(--shadow); margin-bottom: 16px;
+    }
+    .fc2-stats-head {
+      font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .fc2-rings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .fc2-ring-col { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .fc2-ring-wrap {
+      position: relative; width: 112px; height: 112px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .fc2-ring-wrap svg { transform: rotate(-90deg); width: 112px; height: 112px; }
+    .fc2-ring-bg { fill: none; stroke: var(--surface-2); stroke-width: 10; }
+    .fc2-ring-fg { fill: none; stroke: var(--blue); stroke-width: 10; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease; }
+    .fc2-ring-fg.test-ring { stroke: var(--fc2-sage); }
+    .fc2-ring-val {
+      position: absolute; font-size: 20px; font-weight: 700; color: var(--text);
+      text-align: center; line-height: 1.1;
+    }
+    .fc2-ring-val small { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); margin-top: 2px; }
+
+    /* Custom Rounded Dropdown */
+    .fc2-dd { position: relative; display: inline-block; }
+    .fc2-dd-trigger {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 999px;
+      padding: 7px 14px; font-size: 13px; font-weight: 600; color: var(--text);
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-family: inherit;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .fc2-dd-trigger:hover, .fc2-dd.open .fc2-dd-trigger { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+    .fc2-dd-menu {
+      position: absolute; top: calc(100% + 6px); right: 0; min-width: 150px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 6px; box-shadow: 0 18px 42px rgba(22, 24, 29, 0.14); z-index: 45;
+      display: none; flex-direction: column; gap: 3px;
+    }
+    .fc2-dd.open .fc2-dd-menu { display: flex; }
+    .fc2-dd-item {
+      width: 100%; text-align: left; padding: 8px 12px; border-radius: 12px; border: none;
+      background: transparent; font-size: 13px; font-weight: 500; color: var(--text);
+      cursor: pointer; font-family: inherit; transition: background 0.15s, color 0.15s;
+    }
+    .fc2-dd-item:hover { background: var(--surface-2); }
+    .fc2-dd-item.active { background: var(--blue-soft); color: var(--blue); font-weight: 600; }
+
+    .fc2-ov-list { display: flex; flex-direction: column; gap: 10px; }
+    .fc2-ov-row {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px 16px; box-shadow: 0 2px 8px rgba(22, 24, 29, 0.04);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .fc2-status-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .fc2-status-pill.known { background: var(--fc2-sage-soft); color: var(--fc2-sage); }
+    .fc2-status-pill.unknown { background: var(--fc2-rose-soft); color: var(--fc2-rose); }
+
+    /* Study Card Mode (5:7 Playing Card + Tokyo Back) */
+    .fc2-progress-line { height: 3px; background: var(--surface-2); width: 100%; border-radius: 99px; overflow: hidden; }
+    .fc2-progress-fill { height: 100%; background: var(--blue); transition: width 0.3s ease; }
+    .fc2-counters {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 6px 4px; font-size: 13.5px; font-weight: 600;
+    }
+    .fc2-card-stage {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 10px 4px 14px; position: relative; perspective: 1200px; min-height: 410px;
+    }
+    .fc2-playing-card {
+      width: 100%; max-width: 336px; aspect-ratio: 5 / 7; max-height: 60vh;
+      position: relative; transform-style: preserve-3d;
+      transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      cursor: pointer; touch-action: none; user-select: none;
+    }
+    .fc2-playing-card.dragging { transition: none; }
+    .fc2-playing-card.is-flipped { transform: rotateY(180deg); }
+    .fc2-face {
+      position: absolute; inset: 0; border-radius: 26px;
+      backface-visibility: hidden; -webkit-backface-visibility: hidden;
+      display: flex; flex-direction: column; padding: 20px 22px;
+      box-shadow: 0 18px 42px rgba(22, 24, 29, 0.12); overflow: hidden;
+    }
+    .fc2-face-front { background: var(--surface); border: 1px solid var(--border); }
+    .fc2-face-back { background: var(--fc2-back-card); border: 1px solid var(--fc2-back-border); transform: rotateY(180deg); }
+    .fc2-face-top { display: flex; align-items: center; justify-content: space-between; z-index: 2; }
+    .fc2-card-icon-btn {
+      width: 36px; height: 36px; border-radius: 50%; border: none; background: transparent;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--text-muted); cursor: pointer; transition: background 0.15s, color 0.15s;
+    }
+    .fc2-card-icon-btn:hover { background: rgba(92, 126, 168, 0.14); color: var(--blue); }
+    .fc2-front-center {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 10px 6px;
+    }
+    .fc2-main-word { font-size: 36px; font-weight: 700; line-height: 1.25; color: var(--text); word-break: break-word; }
+    .fc2-main-word.long-text { font-size: 22px; }
+    .fc2-front-note { margin-top: 10px; font-size: 16px; font-weight: 500; color: var(--text-muted); opacity: 0.65; }
+
+    .fc2-back-scroll {
+      flex: 1; overflow-y: auto; display: flex; flex-direction: column; justify-content: space-between;
+      padding: 6px 2px 4px; scrollbar-width: thin;
+    }
+    .fc2-back-scroll.centered-only { justify-content: center; }
+    .fc2-tokyo-header { text-align: center; padding: 8px 0 14px; }
+    .fc2-back-scroll.centered-only .fc2-tokyo-header { padding: 0; }
+    .fc2-tokyo-meaning { font-size: 25px; font-weight: 700; color: var(--text); line-height: 1.25; }
+    .fc2-tokyo-sub {
+      margin-top: 4px; font-size: 13px; color: var(--text-muted);
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .fc2-tokyo-pos { text-transform: uppercase; font-size: 11px; font-weight: 600; letter-spacing: 0.7px; opacity: 0.75; }
+    .fc2-tokyo-examples {
+      display: flex; flex-direction: column; gap: 12px;
+      padding-top: 10px; border-top: 1px solid var(--border);
+    }
+    .fc2-tokyo-ex-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .fc2-tokyo-ex-sent { font-size: 14px; font-weight: 500; color: var(--text); line-height: 1.45; }
+    .fc2-tokyo-ex-mean { font-size: 12.5px; color: var(--text-muted); line-height: 1.4; opacity: 0.88; }
+    .fc2-tokyo-back-note {
+      margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border);
+      font-size: 12.5px; color: var(--text-muted); line-height: 1.45;
+    }
+    .fc2-swipe-badge {
+      position: absolute; top: 20px; padding: 6px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; z-index: 10;
+    }
+    .fc2-swipe-badge.known { left: 20px; background: var(--fc2-sage-soft); color: var(--fc2-sage); border: 1.5px solid var(--fc2-sage); }
+    .fc2-swipe-badge.unknown { right: 20px; background: var(--fc2-rose-soft); color: var(--fc2-rose); border: 1.5px solid var(--fc2-rose); }
+    .fc2-fab-edit {
+      position: absolute; right: 6px; bottom: 14px; width: 40px; height: 40px; border-radius: 50%;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-muted);
+      box-shadow: var(--shadow); display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; z-index: 15;
+    }
+    .fc2-fab-edit:hover { color: var(--blue); border-color: var(--blue); }
+    .fc2-bottom-bar { padding: 8px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .fc2-judge-btn {
+      flex: 1; padding: 11px 12px; border-radius: 999px; border: none; font-size: 13.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font-family: inherit;
+    }
+    .fc2-judge-btn.unknown { background: var(--fc2-rose-soft); color: var(--fc2-rose); }
+    .fc2-judge-btn.known { background: var(--fc2-sage-soft); color: var(--fc2-sage); }
+    .fc2-undo-btn {
+      padding: 10px 12px; border-radius: 999px; border: none; background: transparent;
+      font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; font-family: inherit;
+    }
+    .fc2-undo-btn:disabled { opacity: 0.35; cursor: default; }
+
+    /* 3-Dot Menu Popover & Switch */
+    .fc2-pop-backdrop { position: fixed; inset: 0; z-index: 85; background: rgba(15, 17, 22, 0.2); }
+    .fc2-popover {
+      position: fixed; top: 72px; right: max(16px, calc(50% - 255px)); width: 290px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18); padding: 14px 16px; z-index: 90;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .fc2-pop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13.5px; font-weight: 500; }
+    .fc2-pop-select {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px 10px; font-size: 12.5px; max-width: 165px; outline: none; color: var(--text); font-family: inherit;
+    }
+    .fc2-switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; display: inline-block; }
+    .fc2-switch input { opacity: 0; width: 0; height: 0; }
+    .fc2-slider {
+      position: absolute; inset: 0; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 999px; cursor: pointer; transition: 0.2s;
+    }
+    .fc2-slider:before {
+      content: ""; position: absolute; width: 18px; height: 18px; left: 2px; top: 2px;
+      background: var(--text-muted); border-radius: 50%; transition: 0.2s;
+    }
+    .fc2-switch input:checked + .fc2-slider { background: var(--blue-soft); border-color: var(--blue); }
+    .fc2-switch input:checked + .fc2-slider:before { transform: translateX(20px); background: var(--blue); }
+
+    /* List Mode */
+    .fc2-list-toolbar {
+      padding: 10px 14px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;
+    }
+    .fc2-list-row {
+      display: grid; grid-template-columns: 1fr 1fr auto; align-items: center;
+      gap: 10px; padding: 11px 4px; border-bottom: 1px solid var(--border);
+    }
+    .fc2-list-cell {
+      min-height: 40px; display: flex; flex-direction: column; justify-content: center;
+      padding: 6px 10px; border-radius: 10px; cursor: pointer; transition: background 0.18s;
+    }
+    .fc2-list-cell.masked { background: var(--surface-2); color: transparent !important; user-select: none; }
+    .fc2-list-cell.masked * { opacity: 0; }
+
+    /* Test Mode */
+    .fc2-test-card {
+      flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
+      padding: 22px 18px; box-shadow: var(--shadow); display: flex; flex-direction: column;
+      justify-content: space-between; min-height: 390px; margin-top: 12px;
+    }
+    .fc2-choice-btn {
+      width: 100%; text-align: left; padding: 13px 16px; border-radius: 14px;
+      background: var(--surface-2); border: 1.5px solid transparent; font-size: 15px; font-weight: 500;
+      display: flex; align-items: center; gap: 12px; cursor: pointer; font-family: inherit; color: var(--text);
+      transition: all 0.15s ease;
+    }
+    .fc2-choice-btn:hover:not(:disabled) { border-color: var(--blue); background: var(--blue-soft); }
+    .fc2-choice-btn.correct { background: var(--fc2-sage-soft); border-color: var(--fc2-sage); color: var(--fc2-sage); font-weight: 600; }
+    .fc2-choice-btn.wrong { background: var(--fc2-rose-soft); border-color: var(--fc2-rose); color: var(--fc2-rose); }
+    .fc2-timer-wrap {
+      height: 30px; border-radius: 10px; background: var(--surface-2); overflow: hidden;
+      border: 1px solid var(--border); margin-top: 14px;
+    }
+    .fc2-timer-fill {
+      height: 100%; background: var(--blue); transition: width 0.2s linear, background 0.3s;
+      display: flex; align-items: center; justify-content: flex-end; padding-right: 10px;
+      color: #fff; font-size: 13px; font-weight: 700;
+    }
+    .fc2-timer-fill.urgent { background: var(--fc2-rose); }
+
+    /* Modals */
+    .fc2-modal-overlay {
+      position: fixed; inset: 0; background: rgba(15, 17, 22, 0.45); backdrop-filter: blur(3px);
+      display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 95;
+    }
+    .fc2-modal-box {
+      width: 100%; max-width: 395px; max-height: 86vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
+      padding: 20px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .fc2-form-input {
+      width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 14px; outline: none; font-family: inherit;
+    }
+    .fc2-form-input:focus { border-color: var(--blue); background: var(--surface); }
+    .fc2-cover-thumb {
+      width: 54px; height: 54px; border-radius: 14px; border: 1px solid var(--border);
+      background: var(--surface-2); background-size: cover; background-position: center; flex-shrink: 0;
+    }
+
   </style>
 </head>
 <body>
@@ -1162,6 +1553,10 @@
         </div>
       </div>
     </section>
+
+
+    <!-- FLASHCARDS GLOBAL HUB VIEW -->
+    <section id="view-fc-hub" class="hidden"></section>
   </main>
 
   <!-- Bottom Floating Nav -->
@@ -1174,6 +1569,10 @@
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
       <span>Courses</span>
     </button>
+    <button class="nav-btn" data-tab="flashcards" onclick="switchMainTab('flashcards')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="14" height="16" rx="2.5"></rect><path d="M4 8v10a2.5 2.5 0 0 0 2.5 2.5H16"></path></svg>
+      <span>Cards</span>
+    </button>
     <button class="nav-btn" data-tab="grades" onclick="switchMainTab('grades')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
       <span>Grades</span>
@@ -1183,6 +1582,210 @@
       <span>Todo</span>
     </button>
   </nav>
+
+
+  <!-- FC2 3-Dot Menu Popover -->
+  <div id="fc2MenuBg" class="fc2-pop-backdrop hidden" onclick="FC2.toggleMenu(false)"></div>
+  <div id="fc2MenuPop" class="fc2-popover hidden">
+    <div class="fc2-pop-row">
+      <span>ดูโน้ตด้านหน้า (พินอินจางๆ)</span>
+      <label class="fc2-switch"><input type="checkbox" id="fc2OptFrontNote" onchange="FC2.saveAudioNoteOpts()" /><span class="fc2-slider"></span></label>
+    </div>
+    <div class="fc2-pop-row">
+      <span>ดูประโยคตัวอย่าง / โน้ตหลัง</span>
+      <label class="fc2-switch"><input type="checkbox" id="fc2OptBackExtra" onchange="FC2.saveAudioNoteOpts()" /><span class="fc2-slider"></span></label>
+    </div>
+    <div class="fc2-pop-row">
+      <span>เล่นเสียงอัตโนมัติ</span>
+      <label class="fc2-switch"><input type="checkbox" id="fc2OptAutoPlay" onchange="FC2.saveAudioNoteOpts()" /><span class="fc2-slider"></span></label>
+    </div>
+    <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);padding-top:8px;border-top:1px solid var(--border);">ตั้งค่าเสียงอ่าน (ไทย / อังกฤษ / จีน)</div>
+    <div class="fc2-pop-row">
+      <span>ภาษา</span>
+      <select id="fc2OptLang" class="fc2-pop-select" onchange="FC2.saveAudioNoteOpts()">
+        <option value="auto">อัตโนมัติ (Auto)</option>
+        <option value="th-TH">ภาษาไทย (TH)</option>
+        <option value="en-US">ภาษาอังกฤษ (US)</option>
+        <option value="zh-CN">ภาษาจีนกลาง (ZH)</option>
+      </select>
+    </div>
+    <div class="fc2-pop-row">
+      <span>เสียงพูด</span>
+      <select id="fc2OptVoice" class="fc2-pop-select" onchange="FC2.saveAudioNoteOpts()">
+        <option value="">ค่าเริ่มต้นของเครื่อง</option>
+      </select>
+    </div>
+    <div class="fc2-pop-row">
+      <span>ความเร็ว</span>
+      <select id="fc2OptRate" class="fc2-pop-select" onchange="FC2.saveAudioNoteOpts()">
+        <option value="0.75">ช้า (0.75x)</option>
+        <option value="1" selected>ปกติ (1.0x)</option>
+        <option value="1.25">เร็ว (1.25x)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- FC2 Study Scope Modal -->
+  <div id="fc2ModalScope" class="fc2-modal-overlay hidden" onclick="if(event.target===this) FC2.closeModal('fc2ModalScope')">
+    <div class="fc2-modal-box">
+      <div class="flex items-center justify-between font-bold text-base">
+        <span>ขอบเขตการเรียน</span>
+        <button type="button" class="fc2-icon-btn ghost" onclick="FC2.closeModal('fc2ModalScope')">✕</button>
+      </div>
+      <div class="flex flex-col gap-2.5 text-sm">
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2Scope" value="unknown" style="accent-color:var(--blue);width:17px;height:17px;" /> การ์ดที่ยังจำไม่ได้ (<span id="fc2ScopeUnk">0</span>)</label>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2Scope" value="all" checked style="accent-color:var(--blue);width:17px;height:17px;" /> การ์ดทั้งหมด (<span id="fc2ScopeAll">0</span>)</label>
+      </div>
+      <div class="flex flex-col gap-2 text-sm">
+        <div class="text-xs font-semibold" style="color:var(--text-muted);">ลำดับการ์ด</div>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2Order" value="shuffle" style="accent-color:var(--blue);width:17px;height:17px;" /> สุ่ม (Shuffle)</label>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2Order" value="normal" checked style="accent-color:var(--blue);width:17px;height:17px;" /> ปกติ</label>
+      </div>
+      <label class="flex items-center gap-2.5 cursor-pointer text-sm pt-2" style="border-top:1px solid var(--border);">
+        <input type="checkbox" id="fc2SwapFaces" style="accent-color:var(--blue);width:17px;height:17px;" /> สลับหน้า–หลังการ์ด
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <button type="button" class="fc2-primary-btn" onclick="FC2.startStudy('card')">เรียนแบบการ์ด</button>
+        <button type="button" class="fc2-secondary-btn" onclick="FC2.startStudy('list')">เรียนแบบลิสต์</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FC2 Test Setup Modal -->
+  <div id="fc2ModalTest" class="fc2-modal-overlay hidden" onclick="if(event.target===this) FC2.closeModal('fc2ModalTest')">
+    <div class="fc2-modal-box">
+      <div class="flex items-center justify-between font-bold text-base">
+        <span>ตั้งค่าโหมดทดสอบ</span>
+        <button type="button" class="fc2-icon-btn ghost" onclick="FC2.closeModal('fc2ModalTest')">✕</button>
+      </div>
+      <div class="flex flex-col gap-2 text-sm">
+        <div class="text-xs font-semibold" style="color:var(--text-muted);">รูปแบบข้อสอบ</div>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2TestFmt" value="choice4" checked style="accent-color:var(--blue);width:17px;height:17px;" /> ปรนัย (4 ตัวเลือก)</label>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2TestFmt" value="choice5" style="accent-color:var(--blue);width:17px;height:17px;" /> ปรนัย (5 ตัวเลือก)</label>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2TestFmt" value="typing" style="accent-color:var(--blue);width:17px;height:17px;" /> พิมพ์คำตอบ (Typing Mode)</label>
+      </div>
+      <div class="flex flex-col gap-2 text-sm">
+        <div class="text-xs font-semibold" style="color:var(--text-muted);">ขอบเขตการ์ด</div>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2TestScope" value="all" checked style="accent-color:var(--blue);width:17px;height:17px;" /> การ์ดทั้งหมด</label>
+        <label class="flex items-center gap-2.5 cursor-pointer"><input type="radio" name="fc2TestScope" value="unknown" style="accent-color:var(--blue);width:17px;height:17px;" /> เฉพาะการ์ดที่ยังจำไม่ได้</label>
+      </div>
+      <label class="flex items-center gap-2.5 cursor-pointer text-sm">
+        <input type="checkbox" id="fc2TestSwap" style="accent-color:var(--blue);width:17px;height:17px;" /> สลับด้าน (ถามความหมาย → ตอบคำศัพท์)
+      </label>
+      <div class="fc2-pop-row pt-2" style="border-top:1px solid var(--border);">
+        <span>เปิดจับเวลาถอยหลัง</span>
+        <label class="fc2-switch"><input type="checkbox" id="fc2TestTimer" checked onchange="document.getElementById('fc2TestSecRow').classList.toggle('hidden', !this.checked)" /><span class="fc2-slider"></span></label>
+      </div>
+      <div class="fc2-pop-row" id="fc2TestSecRow">
+        <span>เวลาต่อข้อ</span>
+        <select id="fc2TestSec" class="fc2-pop-select">
+          <option value="10">10 วินาที</option>
+          <option value="15" selected>15 วินาที</option>
+          <option value="30">30 วินาที</option>
+        </select>
+      </div>
+      <button type="button" class="fc2-primary-btn" style="width:100%;padding:12px;" onclick="FC2.startTest()">เริ่มทดสอบ</button>
+    </div>
+  </div>
+
+  <!-- FC2 Add/Edit Deck Modal -->
+  <div id="fc2ModalDeck" class="fc2-modal-overlay hidden" onclick="if(event.target===this) FC2.closeModal('fc2ModalDeck')">
+    <div class="fc2-modal-box">
+      <div class="flex items-center justify-between font-bold text-base">
+        <span id="fc2DeckModalHead">สร้างชุดการ์ดใหม่</span>
+        <button type="button" class="fc2-icon-btn ghost" onclick="FC2.closeModal('fc2ModalDeck')">✕</button>
+      </div>
+      <input type="hidden" id="fc2EditDeckId" />
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ชื่อชุดการ์ด</label>
+        <input type="text" id="fc2InpDeckTitle" class="fc2-form-input" placeholder="เช่น HSK 1, IELTS Vocab, Bio" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">แท็ก (คั่นด้วยจุลภาค ไม่ต้องใส่ #)</label>
+        <input type="text" id="fc2InpDeckTags" class="fc2-form-input" placeholder="เช่น ภาษาจีน, สอบกลางภาค" />
+      </div>
+      <div class="flex flex-col gap-1" id="fc2DeckCourseField">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ผูกกับรายวิชา (ไม่บังคับ)</label>
+        <select id="fc2InpDeckCourse" class="fc2-form-input" onchange="FC2.onDeckCourseSelectChange()"></select>
+      </div>
+      <div class="flex flex-col gap-1 hidden" id="fc2DeckFolderField">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ผูกกับบท / แฟ้ม</label>
+        <select id="fc2InpDeckFolder" class="fc2-form-input"></select>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">โทนสีปก</label>
+        <select id="fc2InpDeckStyle" class="fc2-form-input">
+          <option value="fc2-pat-blue">น้ำเงิน Study Hub</option>
+          <option value="fc2-pat-sage">เขียวเซจ</option>
+          <option value="fc2-pat-slate">เทาสเลต</option>
+          <option value="fc2-pat-mauve">ม่วงหม่น</option>
+          <option value="fc2-pat-sand">น้ำตาลทราย</option>
+        </select>
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">รูปหน้าปก (อัปโหลดจากเครื่อง)</label>
+        <div class="flex items-center gap-3">
+          <div class="fc2-cover-thumb" id="fc2DeckCoverPrev"></div>
+          <div class="flex gap-2 flex-wrap">
+            <label class="fc2-secondary-btn" style="padding:7px 12px;font-size:12.5px;">
+              เลือกรูปปก
+              <input type="file" accept="image/*" style="display:none;" onchange="FC2.handleCoverUpload(event)" />
+            </label>
+            <button type="button" class="fc2-secondary-btn hidden" id="fc2BtnClearCover" style="padding:7px 12px;font-size:12.5px;color:var(--fc2-rose);" onclick="FC2.clearCover()">ลบรูปปก</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="fc2-primary-btn" style="width:100%;padding:12px;" onclick="FC2.saveDeck()">บันทึกชุดการ์ด</button>
+    </div>
+  </div>
+
+  <!-- FC2 Add/Edit Card Modal -->
+  <div id="fc2ModalCard" class="fc2-modal-overlay hidden" onclick="if(event.target===this) FC2.closeModal('fc2ModalCard')">
+    <div class="fc2-modal-box">
+      <div class="flex items-center justify-between font-bold text-base">
+        <span id="fc2CardModalHead">เพิ่มการ์ดใหม่</span>
+        <button type="button" class="fc2-icon-btn ghost" onclick="FC2.closeModal('fc2ModalCard')">✕</button>
+      </div>
+      <input type="hidden" id="fc2EditCardId" />
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ด้านหน้า (คำศัพท์ / โจทย์)</label>
+        <input type="text" id="fc2InpFront" class="fc2-form-input" placeholder="เช่น 爱 หรือ fluctuate" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">โน้ตด้านหน้า (แสดงจางๆ เช่น พินอิน / คำอ่าน)</label>
+        <input type="text" id="fc2InpFrontNote" class="fc2-form-input" placeholder="เช่น ài หรือ /ˈflʌk.tʃu.eɪt/" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ด้านหลัง (ความหมาย / คำแปล)</label>
+        <input type="text" id="fc2InpBack" class="fc2-form-input" placeholder="เช่น รัก (love)" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ประเภทคำ (ไม่บังคับ)</label>
+        <input type="text" id="fc2InpPos" class="fc2-form-input" placeholder="เช่น noun, verb, phrase" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ประโยคตัวอย่างที่ 1</label>
+        <input type="text" id="fc2InpEx1" class="fc2-form-input" placeholder="เช่น 我爱你。" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ความหมายของประโยคตัวอย่างที่ 1</label>
+        <input type="text" id="fc2InpEx1M" class="fc2-form-input" placeholder="เช่น ฉันรักคุณ" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ประโยคตัวอย่างที่ 2 (ไม่บังคับ)</label>
+        <input type="text" id="fc2InpEx2" class="fc2-form-input" placeholder="เช่น 我爱学习中文。" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">ความหมายของประโยคตัวอย่างที่ 2</label>
+        <input type="text" id="fc2InpEx2M" class="fc2-form-input" placeholder="เช่น ฉันชอบเรียนภาษาจีน" />
+      </div>
+      <div class="flex flex-col gap-1">
+        <label class="text-xs font-semibold" style="color:var(--text-muted);">โน้ตด้านหลัง (เทคนิคจำ / คำอธิบายเพิ่มเติม)</label>
+        <textarea id="fc2InpBackNote" class="fc2-form-input" rows="2" placeholder="เขียนโน้ตแยกเฉพาะด้านหลัง..."></textarea>
+      </div>
+      <button type="button" class="fc2-primary-btn" style="width:100%;padding:12px;" onclick="FC2.saveCard()">บันทึกการ์ด</button>
+    </div>
+  </div>
 
   <!-- PDF Reader Overlay -->
   <div id="pdfReaderModal" class="pdf-reader-overlay hidden"></div>
@@ -1615,11 +2218,13 @@
       document.getElementById('view-home').classList.toggle('hidden', tab !== 'home');
       document.getElementById('view-bookshelf').classList.toggle('hidden', tab !== 'courses');
       document.getElementById('view-course').classList.add('hidden');
+      document.getElementById('view-fc-hub')?.classList.toggle('hidden', tab !== 'flashcards');
       document.getElementById('view-grades').classList.toggle('hidden', tab !== 'grades');
       document.getElementById('view-todo').classList.toggle('hidden', tab !== 'todo');
       document.querySelectorAll('.bottom-nav .nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
       if (tab === 'home') renderHome();
       else if (tab === 'courses') renderBookshelf();
+      else if (tab === 'flashcards') FC2.openHub();
       else if (tab === 'grades') renderGradesOverview();
       else if (tab === 'todo') renderTodos();
       window.scrollTo(0, 0);
@@ -2413,6 +3018,7 @@
       document.getElementById('view-bookshelf').classList.add('hidden');
       document.getElementById('view-grades').classList.add('hidden');
       document.getElementById('view-todo').classList.add('hidden');
+      document.getElementById('view-fc-hub')?.classList.add('hidden');
       document.getElementById('view-course').classList.remove('hidden');
       document.getElementById('courseFoldersArea').classList.remove('hidden');
       document.getElementById('courseContentArea').classList.add('hidden');
@@ -3714,51 +4320,7 @@
       if (activeMode === 'summary') {
         renderSummaryWorkspace(f, body);
       } else if (activeMode === 'flashcards') {
-        const allCards = f.flashcards || [];
-        const tags = [...new Set(allCards.map(x => x.tag).filter(Boolean))];
-        if (fcTagFilter !== 'all' && !tags.includes(fcTagFilter)) fcTagFilter = 'all';
-        const cards = fcTagFilter === 'all' ? allCards : allCards.filter(x => x.tag === fcTagFilter);
-        const tagBar = tags.length ? `<div class="filter-row" style="padding:0 0 12px;"><button class="chip ${fcTagFilter === 'all' ? 'active' : ''}" onclick="fcTagFilter='all';fcIndex=0;renderModeContent()">ทั้งหมด (${allCards.length})</button>${tags.map(t => `<button class="chip ${fcTagFilter === t ? 'active' : ''}" onclick="fcTagFilter='${escapeHTML(t)}';fcIndex=0;renderModeContent()">${escapeHTML(t)}</button>`).join('')}</div>` : '';
-        if (!cards.length) {
-          body.innerHTML = `${tagBar}<div class="text-center py-10"><p class="text-sm mb-3" style="color:var(--text-muted);">ยังไม่มีแฟลชการ์ด</p><button class="btn-blue" onclick="addFlashcard('${fcTagFilter === 'all' ? '' : escapeHTML(fcTagFilter)}')">${ICONS.plus}<span>เพิ่มการ์ด</span></button></div>`;
-          return;
-        }
-        if (fcIndex >= cards.length) fcIndex = 0;
-        const card = cards[fcIndex];
-        const realIdx = allCards.indexOf(card);
-        const hasVid = !!(card.video && card.video.videoId);
-        const vidSide = card.video?.side === 'back' ? 'back' : 'front';
-        const customRatioTall = card.video?.ratio === 'custom' && ((Number(card.video?.customH) || 1) / Math.max(1, Number(card.video?.customW) || 1)) >= 0.95;
-        const isTallVid = hasVid && (card.video?.ratio === '9:16' || card.video?.ratio === '1:1' || customRatioTall);
-        const videoBlockHtml = hasVid ? renderFlashcardVideoHTML(card.video, 'fcActiveVidIframe') : '';
-        body.innerHTML = `
-          ${tagBar}
-          <div class="flex justify-between items-center text-xs mb-2" style="color:var(--text-muted);">
-            <span>ใบที่ ${fcIndex + 1} / ${cards.length}</span>
-            <div class="flex items-center gap-1.5">
-              <button class="task-icon-btn" onclick="addFlashcard('', ${realIdx})" title="แก้ไขการ์ด">${ICONS.pencil}</button>
-              <button class="task-icon-btn" onclick="deleteFlashcard(${realIdx})" title="ลบการ์ด" style="color:#e11d48;">${ICONS.trash}</button>
-              <button class="btn-soft" onclick="addFlashcard('${fcTagFilter === 'all' ? '' : escapeHTML(fcTagFilter)}')">${ICONS.plus}<span>เพิ่มการ์ด</span></button>
-            </div>
-          </div>
-          <div class="fc-box ${hasVid ? (isTallVid ? 'has-video-tall' : 'has-video') : ''}" onclick="document.getElementById('fcInnerCard')?.classList.toggle('flipped')">
-            <div class="fc-inner" id="fcInnerCard">
-              <div class="fc-face">
-                ${card.tag ? `<span class="tag-soft-pill mb-2">${escapeHTML(card.tag)}</span>` : ''}
-                ${hasVid && vidSide === 'front' ? videoBlockHtml : ''}
-                ${card.front ? `<div>${escapeHTML(card.front)}</div>` : ''}
-              </div>
-              <div class="fc-face fc-back">
-                ${hasVid && vidSide === 'back' ? videoBlockHtml : ''}
-                <div style="white-space:pre-wrap;">${escapeHTML(card.back)}</div>
-              </div>
-            </div>
-          </div>
-          <div class="flex justify-center gap-2">
-            <button class="btn-soft" onclick="fcIndex=(fcIndex-1+${cards.length})%${cards.length};renderModeContent()">← ก่อนหน้า</button>
-            <button class="btn-soft" onclick="document.getElementById('fcInnerCard')?.classList.toggle('flipped')">พลิกการ์ด</button>
-            <button class="btn-soft" onclick="fcIndex=(fcIndex+1)%${cards.length};renderModeContent()">ถัดไป →</button>
-          </div>`;
+        FC2.mountInModeBody(body, c, f);
       } else if (activeMode === 'quiz') {
         const allQs = f.quiz || [];
         const tags = [...new Set(allQs.map(x => x.tag).filter(Boolean))];
@@ -5215,19 +5777,35 @@ ${text}`;
         });
         return await res.json();
       },
+      async upsert(sheetName, { idField, id, data }) {
+        const res = await fetch(SHEET_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'upsert', sheet: sheetName, idField, id, idValue: id, data })
+        });
+        return await res.json();
+      },
+      async bulkUpsert(sheetName, { idField, records }) {
+        const res = await fetch(SHEET_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'bulkupsert', sheet: sheetName, idField, records })
+        });
+        return await res.json();
+      },
       async update(sheetName, { rowNumber, idField, idValue, data }) {
         const res = await fetch(SHEET_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'update', sheet: sheetName, rowNumber, idField, idValue, data })
+          body: JSON.stringify({ action: 'update', sheet: sheetName, row: rowNumber, rowNumber, idField, id: idValue, idValue, data })
         });
         return await res.json();
       },
-      async remove(sheetName, { rowNumber, idField, idValue }) {
+      async remove(sheetName, { rowNumber, idField, idValue, cascade }) {
         const res = await fetch(SHEET_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'delete', sheet: sheetName, rowNumber, idField, idValue })
+          body: JSON.stringify({ action: 'delete', sheet: sheetName, row: rowNumber, rowNumber, idField, id: idValue, idValue, cascade })
         });
         return await res.json();
       }
@@ -5274,13 +5852,72 @@ ${text}`;
         const data = await SheetAPI.loadAll();
         let addedCount = 0;
 
-        // 1. Flashcards
+        // 1A. Flashcard_Decks (Upgraded Flashcards v5)
+        if (!Array.isArray(state.fcDecks)) state.fcDecks = [];
+        if (Array.isArray(data.Flashcard_Decks)) {
+          data.Flashcard_Decks.forEach(row => {
+            const deckId = String(row.Deck_ID || '').trim();
+            const title = String(row.Title || '').trim();
+            if (!deckId || !title) return;
+            const tags = String(row.Tags || '').split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
+            const coverStyle = String(row.Cover_Style || 'fc2-pat-blue').trim() || 'fc2-pat-blue';
+            const coverImage = String(row.Cover_Image || '').trim();
+            const lastTestScore = Number(row.Last_Test_Score) || 0;
+            const round = Number(row.Round) || 1;
+            const existing = state.fcDecks.find(d => d.id === deckId);
+            if (existing) {
+              existing.title = title;
+              existing.tags = tags;
+              existing.coverStyle = coverStyle;
+              if (coverImage) existing.coverImage = coverImage;
+              existing.lastTestScore = lastTestScore;
+              existing.round = round;
+            } else {
+              state.fcDecks.push({ id: deckId, title, tags, coverStyle, coverImage, lastTestScore, round, cards: [] });
+              addedCount++;
+            }
+          });
+        }
+
+        // 1B. Flashcards (Supports both Deck_ID for FC2 and legacy Course+Folder)
         if (Array.isArray(data.Flashcards)) {
           data.Flashcards.forEach(row => {
             const front = String(row.Front || '').trim();
             const back = String(row.Back || '').trim();
             const rawVid = String(row.Video_URL || '').trim();
             if (!front && !back && !rawVid) return;
+
+            const deckId = String(row.Deck_ID || '').trim();
+            if (deckId) {
+              let deck = state.fcDecks.find(d => d.id === deckId);
+              if (!deck) {
+                deck = { id: deckId, title: String(row.Folder || row.Course || 'ชุดการ์ดจากชีต').trim(), tags: row.Tag ? [String(row.Tag).trim()] : [], coverStyle: 'fc2-pat-blue', coverImage: '', lastTestScore: 0, round: 1, cards: [] };
+                state.fcDecks.push(deck);
+              }
+              if (!Array.isArray(deck.cards)) deck.cards = [];
+              const cardId = String(row.Card_ID || '').trim() || ('card_sh_' + row._row);
+              const examples = [];
+              if (row.Example_1 || row.Example_1_Meaning) examples.push({ sentence: String(row.Example_1 || '').trim(), meaning: String(row.Example_1_Meaning || '').trim() });
+              if (row.Example_2 || row.Example_2_Meaning) examples.push({ sentence: String(row.Example_2 || '').trim(), meaning: String(row.Example_2_Meaning || '').trim() });
+              const cardPayload = {
+                id: cardId,
+                front,
+                frontNote: String(row.Front_Note || '').trim(),
+                back,
+                partOfSpeech: String(row.Part_Of_Speech || '').trim(),
+                examples,
+                backNote: String(row.Back_Note || '').trim(),
+                status: String(row.Status || '').trim().toLowerCase() === 'known' ? 'known' : 'unknown',
+                tag: String(row.Tag || '').trim(),
+                imageUrl: String(row.Image_URL || '').trim(),
+                videoUrl: rawVid
+              };
+              const idx = deck.cards.findIndex(c => c.id === cardId || (c.front === front && c.back === back));
+              if (idx > -1) deck.cards[idx] = { ...deck.cards[idx], ...cardPayload };
+              else { deck.cards.push(cardPayload); addedCount++; }
+              return;
+            }
+
             const c = findCourseBySheetKey(row.Course);
             if (!c) return;
             const f = ensureFolder(c, row.Folder);
@@ -5388,6 +6025,7 @@ ${text}`;
         if (typeof renderGradesOverview === 'function') renderGradesOverview();
         if (typeof renderTodos === 'function') renderTodos();
         if (activeCourseId && typeof renderModeContent === 'function') renderModeContent();
+        if (typeof FC2 !== 'undefined' && (!document.getElementById('view-fc-hub')?.classList.contains('hidden') || (activeMode === 'flashcards' && activeFolderId))) FC2.refreshCurrentView();
 
         if (!silent) {
           showToast(addedCount > 0 ? `ซิงก์ Google Sheets สำเร็จ (+${addedCount} รายการใหม่)` : 'ซิงก์ Google Sheets แล้ว (ข้อมูลเป็นปัจจุบัน)');
@@ -5566,6 +6204,1464 @@ ${text}`;
         if (btn) btn.classList.remove('syncing');
       }
     }
+
+
+    // ==================== FLASHCARDS V5 ENGINE (FC2 + 2-WAY GOOGLE SHEETS SYNC) ====================
+    const FC2 = (() => {
+      let activeTag = 'ทั้งหมด';
+      let focusedIdx = 0;
+      let activeDeckId = null;
+      let scopeCourseId = null;
+      let scopeFolderId = null;
+      let scopeCourseCode = '';
+      let scopeFolderTitle = '';
+      let ovFilter = 'all';
+      let tempCover = '';
+
+      // Stack 60fps state
+      let stackList = [], stackEls = [], stackPos = 0, stackTarget = 0, stackRaf = null;
+      let stackDragging = false, stackMoved = false, stackInitDone = false;
+
+      // Study state
+      let studyQ = [], studyIdx = 0, studySwap = false, studyFlipped = false;
+      let studyHist = [], sKnown = 0, sUnknown = 0, swipeInitDone = false;
+
+      // Test state
+      let testQ = [], testIdx = 0, testFmt = 'choice4', testSwap = false;
+      let testTimerOn = true, testSec = 15, testTimerId = null, testLeft = 15;
+      let testCorrect = 0, testMissed = [], testAnswered = false;
+
+      const DEFAULT_DECKS = [
+        {
+          id: 'deck_zh_1', title: 'HSK 1 ภาษาจีนพื้นฐาน', tags: ['ภาษาจีน', 'HSK 1'],
+          coverStyle: 'fc2-pat-blue', coverImage: '', lastTestScore: 0, round: 1,
+          cards: [
+            { id: 'c_zh_1', front: '爱', frontNote: 'ài', back: 'รัก / ชอบ', partOfSpeech: 'verb', examples: [{ sentence: '我爱你。', meaning: 'ฉันรักคุณ' }, { sentence: '我爱学习中文。', meaning: 'ฉันชอบเรียนภาษาจีน' }], backNote: 'ใช้ได้ทั้งความรักและความชอบทำกิจกรรม', status: 'unknown' },
+            { id: 'c_zh_2', front: '大', frontNote: 'dà', back: 'ใหญ่', partOfSpeech: 'adj', examples: [{ sentence: '这个苹果很大。', meaning: 'แอปเปิลลูกนี้ใหญ่มาก' }], backNote: 'ตรงข้ามกับ 小 (xiǎo = เล็ก)', status: 'unknown' },
+            { id: 'c_zh_3', front: '朋友', frontNote: 'péng you', back: 'เพื่อน', partOfSpeech: 'noun', examples: [{ sentence: '他是我的好朋友。', meaning: 'เขาคือเพื่อนสนิทของฉัน' }], backNote: '', status: 'unknown' },
+            { id: 'c_zh_4', front: '学习', frontNote: 'xué xí', back: 'เรียน / ศึกษา', partOfSpeech: 'verb', examples: [{ sentence: '我每天学习汉语。', meaning: 'ฉันเรียนภาษาจีนทุกวัน' }], backNote: '', status: 'unknown' }
+          ]
+        },
+        {
+          id: 'deck_en_1', title: 'IELTS Writing Vocab', tags: ['ภาษาอังกฤษ', 'IELTS'],
+          coverStyle: 'fc2-pat-slate', coverImage: '', lastTestScore: 0, round: 1,
+          cards: [
+            { id: 'c_en_1', front: 'fluctuate', frontNote: '/ˈflʌk.tʃu.eɪt/', back: 'ความผันผวน (ขึ้นๆ ลงๆ)', partOfSpeech: 'verb', examples: [{ sentence: 'Vegetable prices fluctuate according to the season.', meaning: 'ราคาผักผันผวนขึ้นลงตามฤดูกาล' }], backNote: 'ใช้บ่อยใน IELTS Writing Task 1', status: 'unknown' },
+            { id: 'c_en_2', front: 'In contrast', frontNote: 'เชื่อมประโยคขัดแย้ง', back: 'ในทางตรงกันข้าม', partOfSpeech: 'phrase', examples: [{ sentence: 'In contrast, the northern region remained dry.', meaning: 'ในทางตรงกันข้าม ภูมิภาคทางเหนือยังคงแห้งแล้ง' }], backNote: '', status: 'unknown' },
+            { id: 'c_en_3', front: 'contribute', frontNote: '/kənˈtrɪb.juːt/', back: 'มีส่วนร่วม / ก่อให้เกิด', partOfSpeech: 'verb', examples: [{ sentence: 'Tourism contributes significantly to the local economy.', meaning: 'การท่องเที่ยวมีส่วนช่วยเศรษฐกิจท้องถิ่นอย่างมาก' }], backNote: 'ใช้คู่กับบุพบท to', status: 'unknown' },
+            { id: 'c_en_4', front: 'plummet', frontNote: '/ˈplʌm.ɪt/', back: 'ดิ่งลงอย่างรวดเร็ว', partOfSpeech: 'verb', examples: [{ sentence: 'House prices plummeted during the recession.', meaning: 'ราคาบ้านดิ่งลงอย่างรวดเร็วในช่วงเศรษฐกิจถดถอย' }], backNote: '', status: 'unknown' }
+          ]
+        }
+      ];
+
+      function ensureStore() {
+        if (!state.fcSettings) {
+          state.fcSettings = { showFrontNote: true, showBackExtra: true, autoPlay: false, audioLang: 'auto', audioVoiceURI: '', audioRate: 1.0 };
+        }
+        if (!Array.isArray(state.fcDecks) || state.fcDecks.length === 0) {
+          state.fcDecks = JSON.parse(JSON.stringify(DEFAULT_DECKS));
+        }
+      }
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+      }
+
+      function getDeck() {
+        ensureStore();
+        return state.fcDecks.find(d => d.id === activeDeckId);
+      }
+
+      function shuffle(arr) {
+        const a = [...arr];
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      // ---- 2-Way Google Sheets Helpers ----
+      function syncDeckToSheet(deck) {
+        if (!deck || typeof SheetAPI === 'undefined') return;
+        const safeCover = (deck.coverImage && deck.coverImage.length < 48000) ? deck.coverImage : '';
+        SheetAPI.upsert('Flashcard_Decks', {
+          idField: 'Deck_ID',
+          id: deck.id,
+          data: {
+            Deck_ID: deck.id,
+            Title: deck.title || '',
+            Tags: (deck.tags || []).join(', '),
+            Cover_Style: deck.coverStyle || 'fc2-pat-blue',
+            Cover_Image: safeCover,
+            Last_Test_Score: deck.lastTestScore || 0,
+            Round: deck.round || 1
+          }
+        }).catch(err => console.warn('Sync deck error:', err));
+      }
+
+      function syncCardToSheet(deck, card) {
+        if (!deck || !card || typeof SheetAPI === 'undefined') return;
+        SheetAPI.upsert('Flashcards', {
+          idField: 'Card_ID',
+          id: card.id,
+          data: {
+            Card_ID: card.id,
+            Deck_ID: deck.id,
+            Course: deck.courseCode || '',
+            Folder: deck.folderTitle || deck.title || '',
+            Front: card.front || '',
+            Front_Note: card.frontNote || '',
+            Back: card.back || '',
+            Part_Of_Speech: card.partOfSpeech || '',
+            Example_1: card.examples?.[0]?.sentence || '',
+            Example_1_Meaning: card.examples?.[0]?.meaning || '',
+            Example_2: card.examples?.[1]?.sentence || '',
+            Example_2_Meaning: card.examples?.[1]?.meaning || '',
+            Back_Note: card.backNote || '',
+            Status: card.status || 'unknown',
+            Tag: card.tag || (deck.tags?.[0] || ''),
+            Image_URL: card.imageUrl || '',
+            Video_URL: card.videoUrl || ''
+          }
+        }).catch(err => console.warn('Sync card error:', err));
+      }
+
+      function deleteDeckFromSheet(deckId) {
+        if (!deckId || typeof SheetAPI === 'undefined') return;
+        SheetAPI.remove('Flashcard_Decks', { idField: 'Deck_ID', idValue: deckId, cascade: true })
+          .catch(err => console.warn('Delete deck sheet error:', err));
+      }
+
+      function deleteCardFromSheet(cardId) {
+        if (!cardId || typeof SheetAPI === 'undefined') return;
+        SheetAPI.remove('Flashcards', { idField: 'Card_ID', idValue: cardId })
+          .catch(err => console.warn('Delete card sheet error:', err));
+      }
+
+      // ---- Audio (TH / EN / ZH) ----
+      function detectLang(text) {
+        if (!text) return 'en-US';
+        if (/[\u0E00-\u0E7F]/.test(text)) return 'th-TH';
+        if (/[\u4E00-\u9FFF]/.test(text)) return 'zh-CN';
+        return 'en-US';
+      }
+
+      function populateVoices() {
+        const sel = document.getElementById('fc2OptVoice');
+        if (!sel || !window.speechSynthesis) return;
+        const voices = window.speechSynthesis.getVoices().filter(v => /^(th|en|zh)/i.test(v.lang));
+        const cur = state.fcSettings?.audioVoiceURI || '';
+        sel.innerHTML = '<option value="">ค่าเริ่มต้นของเครื่อง</option>' +
+          voices.map(v => `<option value="${esc(v.voiceURI)}" ${v.voiceURI === cur ? 'selected' : ''}>${esc(v.name)} (${v.lang})</option>`).join('');
+      }
+      if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = populateVoices;
+
+      function speak(text) {
+        if (!text || !window.speechSynthesis) return;
+        ensureStore();
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const lang = state.fcSettings.audioLang === 'auto' ? detectLang(text) : state.fcSettings.audioLang;
+        u.lang = lang;
+        u.rate = parseFloat(state.fcSettings.audioRate) || 1.0;
+        const voices = window.speechSynthesis.getVoices();
+        if (state.fcSettings.audioVoiceURI) {
+          const v = voices.find(x => x.voiceURI === state.fcSettings.audioVoiceURI);
+          if (v) u.voice = v;
+        } else {
+          const v = voices.find(x => x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
+          if (v) u.voice = v;
+        }
+        window.speechSynthesis.speak(u);
+      }
+
+      const FC2_TEMPLATE = `<div class="fc2-hub-root" id="fc2HubRoot">
+      <!-- 1. Deck Picker -->
+      <div id="fc2-view-picker" class="fc2-subview">
+        <div class="fc2-header">
+          <div class="fc2-header-left">
+            <div>
+              <h1 class="fc2-title">Flashcards</h1>
+              <div class="fc2-sub">เลือกชุดการ์ดเพื่อเริ่มท่องจำหรือทดสอบ</div>
+            </div>
+          </div>
+          <button type="button" class="fc2-primary-btn" onclick="FC2.openDeckModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            ชุดการ์ด
+          </button>
+        </div>
+        <div class="fc2-picker-controls">
+          <div class="fc2-search-wrap">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="fc2DeckSearch" class="fc2-search-input" placeholder="ค้นหาชุดการ์ดหรือคำศัพท์..." oninput="FC2.onPickerFilterChange()" />
+          </div>
+          <div class="filter-row" id="fc2DeckTagRow" style="padding:0;"></div>
+        </div>
+        <div class="fc2-stack-wrap" id="fc2StackWrap">
+          <div class="fc2-stack-stage" id="fc2StackStage"></div>
+          <div class="fc2-stack-hint" id="fc2StackHint">แตะ 1 ครั้งเพื่อเลือก • ดับเบิ้ลคลิกที่การ์ดตรงกลางเพื่อขยายเปิด</div>
+        </div>
+      </div>
+
+      <!-- 2. Deck Overview -->
+      <div id="fc2-view-overview" class="fc2-subview hidden">
+        <div class="fc2-header">
+          <div class="fc2-header-left">
+            <button type="button" class="fc2-icon-btn ghost" onclick="FC2.backFromOverview()" title="ย้อนกลับ">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="min-w-0">
+              <div class="font-bold text-lg truncate" id="fc2OvTitle"></div>
+              <div class="fc2-sub truncate" id="fc2OvTags"></div>
+            </div>
+          </div>
+          <button type="button" class="fc2-primary-btn" onclick="FC2.openCardModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            เพิ่มการ์ด
+          </button>
+        </div>
+
+        <div class="fc2-stats-card">
+          <div class="fc2-stats-head">
+            <span>โหมดเรียน: พื้นฐาน • รอบที่ <strong id="fc2OvRound">1</strong></span>
+            <button type="button" style="color:var(--blue);font-weight:600;font-size:12.5px;border:none;background:none;cursor:pointer;" onclick="FC2.resetDeckRound()">เริ่มรอบใหม่</button>
+          </div>
+          <div class="fc2-rings-grid">
+            <div class="fc2-ring-col">
+              <div class="fc2-ring-wrap">
+                <svg viewBox="0 0 112 112">
+                  <circle class="fc2-ring-bg" cx="56" cy="56" r="46"></circle>
+                  <circle class="fc2-ring-fg" id="fc2OvMemRing" cx="56" cy="56" r="46" stroke-dasharray="289" stroke-dashoffset="289"></circle>
+                </svg>
+                <div class="fc2-ring-val"><span id="fc2OvMemPct">0%</span><small id="fc2OvMemCnt">0/0 ใบ</small></div>
+              </div>
+              <button type="button" class="fc2-primary-btn" style="width:100%;" onclick="FC2.openStudyScopeModal()">ท่องจำ</button>
+            </div>
+            <div class="fc2-ring-col">
+              <div class="fc2-ring-wrap">
+                <svg viewBox="0 0 112 112">
+                  <circle class="fc2-ring-bg" cx="56" cy="56" r="46"></circle>
+                  <circle class="fc2-ring-fg test-ring" id="fc2OvTestRing" cx="56" cy="56" r="46" stroke-dasharray="289" stroke-dashoffset="289"></circle>
+                </svg>
+                <div class="fc2-ring-val"><span id="fc2OvTestScore">0%</span><small>คะแนนล่าสุด</small></div>
+              </div>
+              <button type="button" class="fc2-secondary-btn" style="width:100%;" onclick="FC2.openTestSetupModal()">ทดสอบ</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="font-bold text-sm" id="fc2OvCardCount">การ์ด 0 ใบ</div>
+          <div class="fc2-dd" id="fc2OvStatusDD">
+            <button type="button" class="fc2-dd-trigger" onclick="event.stopPropagation(); FC2.toggleDD('fc2OvStatusDD')">
+              <span id="fc2OvStatusLabel">ทั้งหมด</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div class="fc2-dd-menu">
+              <button type="button" class="fc2-dd-item active" data-val="all" onclick="FC2.setOverviewFilter('all','ทั้งหมด')">ทั้งหมด</button>
+              <button type="button" class="fc2-dd-item" data-val="unknown" onclick="FC2.setOverviewFilter('unknown','ยังจำไม่ได้')">ยังจำไม่ได้</button>
+              <button type="button" class="fc2-dd-item" data-val="known" onclick="FC2.setOverviewFilter('known','จำได้แล้ว')">จำได้แล้ว</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="fc2-ov-list" id="fc2OvCardList"></div>
+      </div>
+
+      <!-- 3A. Card Study Mode -->
+      <div id="fc2-view-study-card" class="fc2-subview hidden">
+        <div class="fc2-header" style="padding-bottom:6px;">
+          <button type="button" class="fc2-icon-btn ghost" onclick="FC2.goSub('overview')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="font-bold text-sm" id="fc2StudyCounter">1 / 1</div>
+          <button type="button" class="fc2-icon-btn ghost" onclick="FC2.toggleMenu()" title="ตั้งค่าโน้ตและเสียง">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+          </button>
+        </div>
+        <div class="fc2-progress-line"><div class="fc2-progress-fill" id="fc2StudyProg" style="width:0%"></div></div>
+        <div class="fc2-counters">
+          <div style="display:inline-flex;align-items:center;gap:5px;color:var(--fc2-sage);">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 15.5 9.5"/></svg>
+            <span id="fc2CntKnown">0</span>
+          </div>
+          <div style="color:var(--text-muted);font-size:13px;font-weight:500;" id="fc2FaceLabel">คำศัพท์</div>
+          <div style="display:inline-flex;align-items:center;gap:5px;color:var(--fc2-rose);">
+            <span id="fc2CntUnknown">0</span>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.5-2.3 2-2.3 3.2"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </div>
+        </div>
+
+        <div class="fc2-card-stage">
+          <div class="fc2-playing-card" id="fc2PlayingCard">
+            <div class="fc2-swipe-badge known" id="fc2BadgeKnown">จำได้แล้ว</div>
+            <div class="fc2-swipe-badge unknown" id="fc2BadgeUnknown">ยังจำไม่ได้</div>
+
+            <div class="fc2-face fc2-face-front">
+              <div class="fc2-face-top">
+                <button type="button" class="fc2-card-icon-btn" onclick="event.stopPropagation(); FC2.speakFront()" title="ฟังเสียง">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                </button>
+                <button type="button" class="fc2-card-icon-btn" onclick="event.stopPropagation(); FC2.flipCard()" title="พลิกการ์ด">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+              <div class="fc2-front-center">
+                <div class="fc2-main-word" id="fc2FrontWord"></div>
+                <div class="fc2-front-note" id="fc2FrontNote"></div>
+              </div>
+              <div style="text-align:center;font-size:11.5px;color:var(--text-muted);opacity:0.6;">แตะเพื่อพลิก • ปัดซ้าย/ขวา</div>
+            </div>
+
+            <div class="fc2-face fc2-face-back">
+              <div class="fc2-face-top">
+                <button type="button" class="fc2-card-icon-btn" onclick="event.stopPropagation(); FC2.speakBack()" title="ฟังเสียงความหมาย">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                </button>
+                <button type="button" class="fc2-card-icon-btn" onclick="event.stopPropagation(); FC2.flipCard()" title="พลิกกลับ">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                </button>
+              </div>
+              <div class="fc2-back-scroll" id="fc2BackScroll" onclick="event.stopPropagation(); FC2.flipCard()">
+                <div class="fc2-tokyo-header">
+                  <div class="fc2-tokyo-meaning" id="fc2BackMeaning"></div>
+                  <div class="fc2-tokyo-sub">
+                    <span id="fc2BackSub"></span>
+                    <span class="fc2-tokyo-pos" id="fc2BackPos"></span>
+                  </div>
+                </div>
+                <div id="fc2BackExtraWrap">
+                  <div class="fc2-tokyo-examples" id="fc2BackExamples"></div>
+                  <div class="fc2-tokyo-back-note" id="fc2BackNote"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="fc2-fab-edit" onclick="FC2.editCurrentStudyCard()" title="แก้ไขการ์ดใบนี้">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          </button>
+        </div>
+
+        <div class="fc2-bottom-bar">
+          <button type="button" class="fc2-judge-btn unknown" onclick="FC2.judge('unknown')">ยังจำไม่ได้</button>
+          <button type="button" class="fc2-undo-btn" id="fc2UndoBtn" onclick="FC2.undo()" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            เลิกทำ
+          </button>
+          <button type="button" class="fc2-judge-btn known" onclick="FC2.judge('known')">จำได้แล้ว</button>
+        </div>
+      </div>
+
+      <!-- 3B. List Study Mode -->
+      <div id="fc2-view-study-list" class="fc2-subview hidden">
+        <div class="fc2-header">
+          <div class="fc2-header-left">
+            <button type="button" class="fc2-icon-btn ghost" onclick="FC2.goSub('overview')">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="font-bold text-lg truncate" id="fc2ListTitle"></div>
+          </div>
+          <button type="button" class="fc2-icon-btn ghost" onclick="FC2.toggleMenu()" title="ตั้งค่าเสียง">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+          </button>
+        </div>
+        <div class="fc2-list-toolbar">
+          <div style="display:flex;gap:14px;font-size:13.5px;font-weight:500;">
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="fc2ChkHideQ" style="accent-color:var(--blue);" onchange="FC2.renderStudyList()" /> ซ่อนคำถาม</label>
+            <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="fc2ChkHideA" checked style="accent-color:var(--blue);" onchange="FC2.renderStudyList()" /> ซ่อนคำตอบ</label>
+          </div>
+          <button type="button" class="fc2-icon-btn ghost" onclick="FC2.shuffleStudyList()" title="สุ่มลำดับ">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          </button>
+        </div>
+        <div class="fc2-sub mb-2" id="fc2ListSub">แตะแถบเทาเพื่อแอบดูเฉลยทีละข้อ</div>
+        <div id="fc2ListRows"></div>
+      </div>
+
+      <!-- 4. Test Mode -->
+      <div id="fc2-view-test" class="fc2-subview hidden">
+        <div class="fc2-header" style="padding-bottom:6px;">
+          <button type="button" class="fc2-icon-btn ghost" onclick="FC2.goSub('overview')">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="font-bold text-sm" id="fc2TestCounter">1 / 1</div>
+          <div style="width:38px;"></div>
+        </div>
+        <div class="fc2-progress-line"><div class="fc2-progress-fill" id="fc2TestProg" style="width:0%"></div></div>
+        <div class="fc2-test-card" id="fc2TestBody"></div>
+        <div class="fc2-timer-wrap hidden" id="fc2TestTimerWrap">
+          <div class="fc2-timer-fill" id="fc2TestTimerFill" style="width:100%;">15</div>
+        </div>
+      </div></div>`;
+      let globalListenersBound = false;
+
+      // ---- Navigation ----
+      function clearOtherHost(targetEl) {
+        const hub = document.getElementById('view-fc-hub');
+        const modeBody = document.getElementById('modeBody');
+        if (hub && hub !== targetEl) hub.innerHTML = '';
+        if (modeBody && modeBody !== targetEl && modeBody.querySelector('#fc2HubRoot')) modeBody.innerHTML = '';
+      }
+
+      function migrateFolderLegacyCards(course, folder) {
+        if (!course || !folder) return;
+        const rawCards = folder.flashcards || [];
+        if (!rawCards.length) return;
+        const alreadyMigrated = state.fcDecks.some(d => d.courseId === course.id && d.folderId === folder.id);
+        if (alreadyMigrated) return;
+
+        // Group legacy cards by tag so a chapter automatically splits into topic decks
+        const groups = {};
+        rawCards.forEach((fc, i) => {
+          const topic = (fc.tag || '').trim() || (folder.title || folder.name || 'หัวข้อหลัก');
+          if (!groups[topic]) groups[topic] = [];
+          groups[topic].push({
+            id: fc.id || `card_${course.id}_${folder.id}_${i}`,
+            front: fc.front || '',
+            frontNote: fc.frontNote || '',
+            back: fc.back || '',
+            partOfSpeech: fc.partOfSpeech || '',
+            examples: fc.examples || [],
+            backNote: fc.backNote || '',
+            status: fc.status || 'unknown',
+            tag: topic
+          });
+        });
+
+        const styles = ['fc2-pat-blue', 'fc2-pat-sage', 'fc2-pat-slate', 'fc2-pat-mauve', 'fc2-pat-sand'];
+        let idx = 0;
+        Object.keys(groups).forEach(topic => {
+          const slug = topic.replace(/[^a-zA-Z0-9฀-๿]/g, '').slice(0, 12) || idx;
+          state.fcDecks.unshift({
+            id: `deck_${course.id}_${folder.id}_${slug}_${idx}`,
+            title: topic,
+            courseId: course.id,
+            courseCode: course.code || '',
+            folderId: folder.id,
+            folderTitle: folder.title || folder.name || '',
+            tags: [course.code || course.name || 'วิชา', ...(folder.tags || [])].filter(Boolean),
+            coverStyle: styles[idx % styles.length],
+            coverImage: idx === 0 ? (folder.image || '') : '',
+            lastTestScore: 0,
+            round: 1,
+            cards: groups[topic]
+          });
+          idx++;
+        });
+        saveState();
+      }
+
+      function mountInModeBody(container, course, folder) {
+        ensureStore();
+        if (!container) return;
+        clearOtherHost(container);
+        scopeCourseId = course ? course.id : null;
+        scopeFolderId = folder ? folder.id : null;
+        scopeCourseCode = course ? (course.code || '') : '';
+        scopeFolderTitle = folder ? (folder.title || folder.name || '') : '';
+        migrateFolderLegacyCards(course, folder);
+
+        container.innerHTML = FC2_TEMPLATE;
+        const titleEl = container.querySelector('.fc2-title');
+        const subEl = container.querySelector('.fc2-sub');
+        const addBtn = container.querySelector('#fc2-view-picker .fc2-primary-btn');
+        if (titleEl && scopeFolderTitle) titleEl.textContent = scopeFolderTitle;
+        if (subEl && scopeCourseCode) subEl.textContent = `หัวข้อแฟลชการ์ดในบทนี้ (${scopeCourseCode})`;
+        if (addBtn) {
+          addBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> หัวข้อ`;
+        }
+        activeTag = 'ทั้งหมด';
+        focusedIdx = 0;
+        stackInitDone = false;
+        swipeInitDone = false;
+        initGesturesOnce();
+        goSub('picker');
+      }
+
+      function openHub() {
+        ensureStore();
+        const hub = document.getElementById('view-fc-hub');
+        if (!hub) return;
+        clearOtherHost(hub);
+        scopeCourseId = null;
+        scopeFolderId = null;
+        scopeCourseCode = '';
+        scopeFolderTitle = '';
+
+        // Ensure all legacy course folders' flashcards are visible in global hub too
+        (state.courses || []).forEach(c => (c.folders || []).forEach(f => migrateFolderLegacyCards(c, f)));
+
+        hub.innerHTML = FC2_TEMPLATE;
+        activeTag = 'ทั้งหมด';
+        focusedIdx = 0;
+        stackInitDone = false;
+        swipeInitDone = false;
+        initGesturesOnce();
+        goSub('picker');
+      }
+
+      function backFromOverview() {
+        goSub('picker');
+      }
+
+      function goSub(name) {
+        ['picker', 'overview', 'study-card', 'study-list', 'test'].forEach(v => {
+          document.getElementById('fc2-view-' + v)?.classList.toggle('hidden', v !== name);
+        });
+        toggleMenu(false);
+        stopTimer();
+        window.speechSynthesis?.cancel();
+        if (name === 'picker') renderPicker();
+        if (name === 'overview') renderOverview();
+      }
+
+      function refreshCurrentView() {
+        if (!document.getElementById('fc2-view-picker')?.classList.contains('hidden')) renderPicker();
+        else if (!document.getElementById('fc2-view-overview')?.classList.contains('hidden')) renderOverview();
+      }
+
+      function closeModal(id) { document.getElementById(id)?.classList.add('hidden'); }
+
+      // ---- 1. Deck Picker (Vertical Focus Stack 60fps) ----
+      function getScopedDecks() {
+        ensureStore();
+        if (scopeCourseId && scopeFolderId) {
+          return state.fcDecks.filter(d => d.courseId === scopeCourseId && d.folderId === scopeFolderId);
+        }
+        return state.fcDecks;
+      }
+
+      function getFilteredDecks() {
+        const base = getScopedDecks();
+        const q = (document.getElementById('fc2DeckSearch')?.value || '').trim().toLowerCase();
+        return base.filter(d => {
+          const okTag = activeTag === 'ทั้งหมด' || (d.tags || []).includes(activeTag);
+          if (!okTag) return false;
+          if (!q) return true;
+          if ((d.title || '').toLowerCase().includes(q)) return true;
+          if ((d.tags || []).some(t => t.toLowerCase().includes(q))) return true;
+          return (d.cards || []).some(c => (c.front || '').toLowerCase().includes(q) || (c.back || '').toLowerCase().includes(q));
+        });
+      }
+
+      function renderPicker() {
+        const scoped = getScopedDecks();
+        const allTags = new Set();
+        scoped.forEach(d => (d.tags || []).forEach(t => allTags.add(t)));
+        const tags = ['ทั้งหมด', ...Array.from(allTags)];
+        if (!tags.includes(activeTag)) activeTag = 'ทั้งหมด';
+        const row = document.getElementById('fc2DeckTagRow');
+        if (row) {
+          row.innerHTML = tags.map(t =>
+            `<button type="button" class="chip ${t === activeTag ? 'active' : ''}" onclick="FC2.selectTag('${esc(t).replace(/'/g,"\\'")}')">${esc(t)}</button>`
+          ).join('');
+        }
+        renderStack();
+      }
+
+      function selectTag(t) { activeTag = t; focusedIdx = 0; renderPicker(); }
+      function onPickerFilterChange() { focusedIdx = 0; renderStack(); }
+
+      function renderStack() {
+        stackList = getFilteredDecks();
+        const stage = document.getElementById('fc2StackStage');
+        const hint = document.getElementById('fc2StackHint');
+        if (!stage) return;
+        if (!stackList.length) {
+          stage.innerHTML = `<div class="text-center py-10" style="color:var(--text-muted);">${scopeFolderId ? 'ยังไม่มีหัวข้อแฟลชการ์ดในบทนี้' : 'ไม่พบชุดการ์ดที่ค้นหา'}<br><br><button type="button" class="fc2-primary-btn" onclick="FC2.openDeckModal()">+ ${scopeFolderId ? 'เพิ่มหัวข้อใหม่ในบทนี้' : 'สร้างชุดการ์ดใหม่'}</button></div>`;
+          hint?.classList.add('hidden');
+          stackEls = [];
+          return;
+        }
+        hint?.classList.remove('hidden');
+        if (focusedIdx >= stackList.length) focusedIdx = stackList.length - 1;
+        if (focusedIdx < 0) focusedIdx = 0;
+        stackTarget = focusedIdx;
+        stackPos = focusedIdx;
+        stage.innerHTML = '';
+        stackEls = [];
+
+        stackList.forEach((deck, idx) => {
+          const total = (deck.cards || []).length;
+          const known = (deck.cards || []).filter(c => c.status === 'known').length;
+          const pct = total ? Math.round((known / total) * 100) : 0;
+          const card = document.createElement('div');
+          const hasCover = !!deck.coverImage;
+          const styleCls = (deck.coverStyle || 'fc2-pat-blue').startsWith('fc2-') ? deck.coverStyle : ('fc2-' + (deck.coverStyle || 'pat-blue'));
+          card.className = `fc2-stack-card ${styleCls} ${hasCover ? 'has-cover' : ''}`;
+          if (hasCover) card.style.backgroundImage = `url('${deck.coverImage}')`;
+
+          card.innerHTML = `
+            <div class="fc2-deck-top">
+              <div class="fc2-deck-tags">${(deck.tags || []).map(t => `<span class="fc2-deck-pill">${esc(t)}</span>`).join('')}</div>
+              <div class="fc2-deck-actions">
+                <button type="button" class="fc2-mini-btn" title="แก้ไข / เปลี่ยนหน้าปก" onclick="event.stopPropagation(); FC2.openDeckModal('${deck.id}')">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                </button>
+                <button type="button" class="fc2-mini-btn" title="ลบชุดการ์ด" onclick="event.stopPropagation(); FC2.deleteDeck('${deck.id}')">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="fc2-br-info">
+              <div class="fc2-br-title">${esc(deck.title)}</div>
+              <div class="fc2-br-meta">${total} การ์ด • ${pct}%</div>
+            </div>
+          `;
+
+          let lastTap = 0;
+          card.addEventListener('click', () => {
+            if (stackMoved) return;
+            const now = Date.now();
+            if (idx !== Math.round(stackTarget)) { setStackTarget(idx); return; }
+            if (now - lastTap < 360) expandOpen(card, deck.id);
+            else lastTap = now;
+          });
+          card.addEventListener('dblclick', () => {
+            if (!stackMoved && idx === Math.round(stackTarget)) expandOpen(card, deck.id);
+          });
+
+          stage.appendChild(card);
+          stackEls.push(card);
+        });
+        layoutStack(stackPos);
+      }
+
+      function setStackTarget(idx) {
+        if (!stackList.length) return;
+        stackTarget = Math.max(0, Math.min(stackList.length - 1, idx));
+        focusedIdx = Math.round(stackTarget);
+        startStackAnim();
+      }
+
+      function startStackAnim() {
+        if (stackRaf) return;
+        const tick = () => {
+          if (!stackDragging) {
+            const diff = stackTarget - stackPos;
+            if (Math.abs(diff) < 0.002) {
+              stackPos = stackTarget;
+              layoutStack(stackPos);
+              stackRaf = null;
+              return;
+            }
+            stackPos += diff * 0.16;
+          }
+          layoutStack(stackPos);
+          stackRaf = requestAnimationFrame(tick);
+        };
+        stackRaf = requestAnimationFrame(tick);
+      }
+
+      function layoutStack(pos) {
+        stackEls.forEach((card, idx) => {
+          const off = idx - pos;
+          const abs = Math.abs(off);
+          if (abs > 2.6) { card.style.opacity = '0'; card.style.pointerEvents = 'none'; return; }
+          card.classList.toggle('is-center', abs < 0.35);
+          let w, h, y, op;
+          if (abs <= 1) {
+            w = 310 - 60 * abs; h = 228 - 176 * abs; y = off * 150; op = 1 - 0.08 * abs;
+          } else {
+            const t = Math.min(1, abs - 1);
+            w = 250 - 55 * t; h = 52 - 12 * t;
+            y = (off < 0 ? -1 : 1) * (150 + 52 * t);
+            op = Math.max(0, 0.92 - 0.28 * t - Math.max(0, abs - 2) * 0.8);
+          }
+          card.style.width = w.toFixed(1) + 'px';
+          card.style.height = h.toFixed(1) + 'px';
+          card.style.transform = `translate3d(-50%, calc(-50% + ${y.toFixed(1)}px), 0)`;
+          card.style.zIndex = String(Math.round(30 - abs * 10));
+          card.style.opacity = op.toFixed(3);
+          card.style.pointerEvents = op > 0.1 ? 'auto' : 'none';
+        });
+      }
+
+      function expandOpen(cardEl, deckId) {
+        cardEl.classList.add('expanding');
+        activeDeckId = deckId;
+        setTimeout(() => goSub('overview'), 230);
+      }
+
+      function initGesturesOnce() {
+        if (!stackInitDone) {
+          stackInitDone = true;
+          const wrap = document.getElementById('fc2StackWrap');
+          let wTimer = null, sy = 0, sp = 0, ly = 0, vel = 0;
+          if (wrap) {
+            wrap.addEventListener('wheel', e => {
+              if (stackList.length <= 1) return;
+              e.preventDefault();
+              stackTarget = Math.max(0, Math.min(stackList.length - 1, stackTarget + e.deltaY * 0.0045));
+              startStackAnim();
+              clearTimeout(wTimer);
+              wTimer = setTimeout(() => setStackTarget(Math.round(stackTarget)), 90);
+            }, { passive: false });
+
+            wrap.addEventListener('pointerdown', e => {
+              if (e.target.closest('button') || stackList.length <= 1) return;
+              stackDragging = true; stackMoved = false;
+              sy = ly = e.clientY; sp = stackPos; vel = 0;
+              startStackAnim();
+            });
+            wrap._onMove = e => {
+              if (!stackDragging) return;
+              const dy = e.clientY - sy;
+              if (Math.abs(dy) > 6) stackMoved = true;
+              vel = e.clientY - ly; ly = e.clientY;
+              let nxt = sp - dy / 155;
+              if (nxt < 0) nxt *= 0.35;
+              if (nxt > stackList.length - 1) nxt = (stackList.length - 1) + (nxt - (stackList.length - 1)) * 0.35;
+              stackPos = stackTarget = nxt;
+            };
+            wrap._onUp = () => {
+              if (!stackDragging) return;
+              stackDragging = false;
+              setStackTarget(Math.round(stackPos - vel * 0.018));
+              setTimeout(() => { stackMoved = false; }, 60);
+            };
+            if (!globalListenersBound) {
+              window.addEventListener('pointermove', e => { document.getElementById('fc2StackWrap')?._onMove?.(e); document.getElementById('fc2PlayingCard')?._onMove?.(e); });
+              window.addEventListener('pointerup', () => { document.getElementById('fc2StackWrap')?._onUp?.(); document.getElementById('fc2PlayingCard')?._onUp?.(); });
+              document.addEventListener('click', () => { document.querySelectorAll('.fc2-dd.open').forEach(d => d.classList.remove('open')); });
+              globalListenersBound = true;
+            }
+          }
+        }
+
+        if (!swipeInitDone) {
+          swipeInitDone = true;
+          const el = document.getElementById('fc2PlayingCard');
+          const bK = document.getElementById('fc2BadgeKnown');
+          const bU = document.getElementById('fc2BadgeUnknown');
+          let sx = 0, sy = 0, dx = 0, drag = false, mv = false;
+          if (el) {
+            el.addEventListener('pointerdown', e => {
+              if (e.target.closest('button')) return;
+              sx = e.clientX; sy = e.clientY; dx = 0; drag = true; mv = false;
+              el.classList.add('dragging');
+            });
+            el._onMove = e => {
+              if (!drag) return;
+              dx = e.clientX - sx;
+              const dy = e.clientY - sy;
+              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) mv = true;
+              if (Math.abs(dx) > Math.abs(dy)) {
+                const base = studyFlipped ? 'rotateY(180deg) ' : '';
+                el.style.transform = `translateX(${dx}px) rotate(${dx * 0.05}deg) ${base}`;
+                if (bK) bK.style.opacity = dx > 35 ? Math.min(1, (dx - 35) / 70) : 0;
+                if (bU) bU.style.opacity = dx < -35 ? Math.min(1, (-dx - 35) / 70) : 0;
+              }
+            };
+            el._onUp = () => {
+              if (!drag) return;
+              drag = false;
+              el.classList.remove('dragging');
+              if (bK) bK.style.opacity = 0;
+              if (bU) bU.style.opacity = 0;
+              if (dx > 95) judge('known');
+              else if (dx < -95) judge('unknown');
+              else { el.style.transform = ''; if (!mv) flipCard(); }
+            };
+          }
+        }
+      }
+
+      // ---- 2. Deck Overview ----
+      function toggleDD(id) {
+        const el = document.getElementById(id);
+        const open = el?.classList.contains('open');
+        document.querySelectorAll('.fc2-dd.open').forEach(d => d.classList.remove('open'));
+        if (!open && el) el.classList.add('open');
+      }
+
+      function setOverviewFilter(val, label) {
+        ovFilter = val;
+        const lbl = document.getElementById('fc2OvStatusLabel');
+        if (lbl) lbl.textContent = label;
+        document.querySelectorAll('#fc2OvStatusDD .fc2-dd-item').forEach(b => b.classList.toggle('active', b.dataset.val === val));
+        document.getElementById('fc2OvStatusDD')?.classList.remove('open');
+        renderOverviewCards();
+      }
+
+      function renderOverview() {
+        const deck = getDeck();
+        if (!deck) return goSub('picker');
+        document.getElementById('fc2OvTitle').textContent = deck.title;
+        document.getElementById('fc2OvTags').textContent = (deck.tags || []).join(' • ') || 'ทั่วไป';
+        document.getElementById('fc2OvRound').textContent = deck.round || 1;
+
+        const total = (deck.cards || []).length;
+        const known = (deck.cards || []).filter(c => c.status === 'known').length;
+        const pct = total ? Math.round((known / total) * 100) : 0;
+        const score = deck.lastTestScore || 0;
+        const circ = 289;
+        document.getElementById('fc2OvMemRing').style.strokeDashoffset = circ - (circ * pct / 100);
+        document.getElementById('fc2OvMemPct').textContent = pct + '%';
+        document.getElementById('fc2OvMemCnt').textContent = `${known}/${total} ใบ`;
+        document.getElementById('fc2OvTestRing').style.strokeDashoffset = circ - (circ * score / 100);
+        document.getElementById('fc2OvTestScore').textContent = score + '%';
+        document.getElementById('fc2OvCardCount').textContent = `การ์ด ${total} ใบ`;
+        renderOverviewCards();
+      }
+
+      function renderOverviewCards() {
+        const deck = getDeck();
+        if (!deck) return;
+        const list = (deck.cards || []).filter(c => ovFilter === 'all' || c.status === ovFilter);
+        const wrap = document.getElementById('fc2OvCardList');
+        if (!list.length) {
+          wrap.innerHTML = `<div class="text-center py-8 text-sm" style="color:var(--text-muted);">ยังไม่มีการ์ดในหมวดนี้</div>`;
+          return;
+        }
+        wrap.innerHTML = list.map((c, i) => {
+          const isK = c.status === 'known';
+          const ex = c.examples?.[0];
+          return `
+            <div class="fc2-ov-row">
+              <div class="flex items-center justify-between text-xs" style="color:var(--text-muted);">
+                <span>${i + 1}. คำศัพท์ ${c.partOfSpeech ? '• ' + esc(c.partOfSpeech) : ''}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="fc2-status-pill ${isK ? 'known' : 'unknown'}" onclick="FC2.toggleCardStatus('${c.id}')">${isK ? '✓ จำได้แล้ว' : '? ยังจำไม่ได้'}</span>
+                  <button type="button" class="fc2-icon-btn ghost" style="width:28px;height:28px;" onclick="FC2.speak('${esc(c.front).replace(/'/g,"\\'")}')" title="ฟังเสียง">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+                  </button>
+                  <button type="button" class="fc2-icon-btn ghost" style="width:28px;height:28px;" onclick="FC2.openCardModal('${c.id}')" title="แก้ไข">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  </button>
+                  <button type="button" class="fc2-icon-btn ghost" style="width:28px;height:28px;color:var(--fc2-rose);" onclick="FC2.deleteCard('${c.id}')" title="ลบ">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="flex items-baseline gap-2 flex-wrap font-semibold text-base">
+                <span>${esc(c.front)}</span>
+                ${c.frontNote ? `<span class="text-xs font-normal" style="color:var(--text-muted);opacity:0.72;">${esc(c.frontNote)}</span>` : ''}
+              </div>
+              <div style="height:1px;background:var(--border);"></div>
+              <div class="text-sm">${esc(c.back)}</div>
+              ${ex ? `<div class="text-xs" style="color:var(--text-muted);">${esc(ex.sentence)}${ex.meaning ? ' — ' + esc(ex.meaning) : ''}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function toggleCardStatus(cardId) {
+        const deck = getDeck();
+        const card = deck?.cards.find(c => c.id === cardId);
+        if (!card) return;
+        card.status = card.status === 'known' ? 'unknown' : 'known';
+        saveState();
+        syncCardToSheet(deck, card);
+        renderOverview();
+      }
+
+      function resetDeckRound() {
+        const deck = getDeck();
+        if (!deck) return;
+        deck.cards.forEach(c => { c.status = 'unknown'; syncCardToSheet(deck, c); });
+        deck.round = (deck.round || 1) + 1;
+        saveState();
+        syncDeckToSheet(deck);
+        renderOverview();
+        showToast(`เริ่มรอบที่ ${deck.round} แล้ว`);
+      }
+
+      // ---- 3. Study Modes (Card & List) ----
+      function openStudyScopeModal() {
+        const deck = getDeck();
+        if (!deck || !deck.cards.length) return showToast('กรุณาเพิ่มการ์ดก่อนเริ่มเรียน');
+        document.getElementById('fc2ScopeUnk').textContent = deck.cards.filter(c => c.status !== 'known').length;
+        document.getElementById('fc2ScopeAll').textContent = deck.cards.length;
+        document.getElementById('fc2ModalScope').classList.remove('hidden');
+      }
+
+      function startStudy(mode) {
+        const deck = getDeck();
+        if (!deck) return;
+        const scope = document.querySelector('input[name="fc2Scope"]:checked').value;
+        const order = document.querySelector('input[name="fc2Order"]:checked').value;
+        studySwap = document.getElementById('fc2SwapFaces').checked;
+        let pool = scope === 'unknown' ? deck.cards.filter(c => c.status !== 'known') : [...deck.cards];
+        if (!pool.length) return showToast('ไม่มีการ์ดที่ยังจำไม่ได้ในชุดนี้');
+        if (order === 'shuffle') pool = shuffle(pool);
+        studyQ = pool; studyIdx = 0; studyFlipped = false; studyHist = []; sKnown = 0; sUnknown = 0;
+        closeModal('fc2ModalScope');
+        syncMenuUI();
+        if (mode === 'card') { goSub('study-card'); renderStudyCard(); }
+        else { document.getElementById('fc2ListTitle').textContent = deck.title; goSub('study-list'); renderStudyList(); }
+      }
+
+      function renderStudyCard() {
+        ensureStore();
+        const cardEl = document.getElementById('fc2PlayingCard');
+        cardEl.classList.remove('is-flipped');
+        cardEl.style.transform = '';
+        cardEl.style.opacity = '1';
+        studyFlipped = false;
+
+        if (studyIdx >= studyQ.length) {
+          showToast(`ทบทวนครบ ${studyQ.length} ใบแล้ว!`);
+          goSub('overview');
+          return;
+        }
+        const card = studyQ[studyIdx];
+        document.getElementById('fc2StudyCounter').textContent = `${studyIdx + 1} / ${studyQ.length}`;
+        document.getElementById('fc2StudyProg').style.width = `${((studyIdx + 1) / studyQ.length) * 100}%`;
+        document.getElementById('fc2CntKnown').textContent = sKnown;
+        document.getElementById('fc2CntUnknown').textContent = sUnknown;
+        document.getElementById('fc2UndoBtn').disabled = studyHist.length === 0;
+        document.getElementById('fc2FaceLabel').textContent = studySwap ? 'ความหมาย' : 'คำศัพท์';
+
+        const fTxt = studySwap ? card.back : card.front;
+        const bTxt = studySwap ? card.front : card.back;
+        const wEl = document.getElementById('fc2FrontWord');
+        wEl.textContent = fTxt;
+        wEl.classList.toggle('long-text', fTxt.length > 14);
+
+        const fnEl = document.getElementById('fc2FrontNote');
+        fnEl.textContent = card.frontNote || '';
+        fnEl.classList.toggle('hidden', !(state.fcSettings.showFrontNote && !studySwap && card.frontNote));
+
+        document.getElementById('fc2BackMeaning').textContent = bTxt;
+        document.getElementById('fc2BackSub').textContent = card.frontNote || '';
+        document.getElementById('fc2BackPos').textContent = card.partOfSpeech || '';
+
+        const exs = (card.examples || []).filter(e => e.sentence || e.meaning);
+        const hasExtra = exs.length > 0 || !!card.backNote;
+        const showExtra = state.fcSettings.showBackExtra && hasExtra;
+        document.getElementById('fc2BackExtraWrap').classList.toggle('hidden', !showExtra);
+        document.getElementById('fc2BackScroll').classList.toggle('centered-only', !showExtra);
+
+        const exEl = document.getElementById('fc2BackExamples');
+        if (exs.length) {
+          exEl.classList.remove('hidden');
+          exEl.innerHTML = exs.map(ex => `
+            <div style="display:flex;flex-direction:column;gap:2px;">
+              <div class="fc2-tokyo-ex-row">
+                <div class="fc2-tokyo-ex-sent">${esc(ex.sentence)}</div>
+                ${ex.sentence ? `<button type="button" class="fc2-card-icon-btn" style="width:26px;height:26px;color:var(--blue);" onclick="event.stopPropagation(); FC2.speak('${esc(ex.sentence).replace(/'/g,"\\'")}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>` : ''}
+              </div>
+              ${ex.meaning ? `<div class="fc2-tokyo-ex-mean">${esc(ex.meaning)}</div>` : ''}
+            </div>
+          `).join('');
+        } else exEl.classList.add('hidden');
+
+        const bnEl = document.getElementById('fc2BackNote');
+        if (card.backNote) { bnEl.textContent = card.backNote; bnEl.classList.remove('hidden'); }
+        else bnEl.classList.add('hidden');
+
+        if (state.fcSettings.autoPlay) setTimeout(() => speak(fTxt), 180);
+      }
+
+      function flipCard() {
+        const el = document.getElementById('fc2PlayingCard');
+        studyFlipped = !studyFlipped;
+        el.classList.toggle('is-flipped', studyFlipped);
+        document.getElementById('fc2FaceLabel').textContent = studyFlipped ? (studySwap ? 'คำศัพท์' : 'ความหมาย') : (studySwap ? 'ความหมาย' : 'คำศัพท์');
+        if (studyFlipped && state.fcSettings?.autoPlay) speakBack();
+      }
+
+      function speakFront() { const c = studyQ[studyIdx]; if (c) speak(studySwap ? c.back : c.front); }
+      function speakBack() { const c = studyQ[studyIdx]; if (c) speak(studySwap ? c.front : c.back); }
+
+      function judge(res) {
+        const card = studyQ[studyIdx];
+        if (!card) return;
+        const deck = getDeck();
+        const real = deck?.cards.find(c => c.id === card.id);
+        const prev = real ? real.status : card.status;
+        if (real) real.status = res;
+        card.status = res;
+        saveState();
+        if (deck && real) syncCardToSheet(deck, real);
+
+        studyHist.push({ idx: studyIdx, id: card.id, prev, res });
+        if (res === 'known') sKnown++; else sUnknown++;
+        const el = document.getElementById('fc2PlayingCard');
+        const dir = res === 'known' ? 1 : -1;
+        el.style.transform = `translateX(${dir * 260}px) rotate(${dir * 14}deg)`;
+        el.style.opacity = '0';
+        setTimeout(() => { studyIdx++; renderStudyCard(); }, 200);
+      }
+
+      function undo() {
+        if (!studyHist.length) return;
+        const last = studyHist.pop();
+        const deck = getDeck();
+        const real = deck?.cards.find(c => c.id === last.id);
+        if (real) { real.status = last.prev; syncCardToSheet(deck, real); }
+        if (last.res === 'known') sKnown = Math.max(0, sKnown - 1); else sUnknown = Math.max(0, sUnknown - 1);
+        saveState();
+        studyIdx = last.idx;
+        renderStudyCard();
+      }
+
+      function editCurrentStudyCard() { const c = studyQ[studyIdx]; if (c) openCardModal(c.id); }
+
+      function toggleMenu(force) {
+        const pop = document.getElementById('fc2MenuPop');
+        const bg = document.getElementById('fc2MenuBg');
+        const open = typeof force === 'boolean' ? force : pop.classList.contains('hidden');
+        pop?.classList.toggle('hidden', !open);
+        bg?.classList.toggle('hidden', !open);
+        if (open) { populateVoices(); syncMenuUI(); }
+      }
+
+      function syncMenuUI() {
+        ensureStore();
+        document.getElementById('fc2OptFrontNote').checked = !!state.fcSettings.showFrontNote;
+        document.getElementById('fc2OptBackExtra').checked = !!state.fcSettings.showBackExtra;
+        document.getElementById('fc2OptAutoPlay').checked = !!state.fcSettings.autoPlay;
+        document.getElementById('fc2OptLang').value = state.fcSettings.audioLang || 'auto';
+        document.getElementById('fc2OptRate').value = String(state.fcSettings.audioRate || 1);
+      }
+
+      function saveAudioNoteOpts() {
+        ensureStore();
+        state.fcSettings.showFrontNote = document.getElementById('fc2OptFrontNote').checked;
+        state.fcSettings.showBackExtra = document.getElementById('fc2OptBackExtra').checked;
+        state.fcSettings.autoPlay = document.getElementById('fc2OptAutoPlay').checked;
+        state.fcSettings.audioLang = document.getElementById('fc2OptLang').value;
+        state.fcSettings.audioVoiceURI = document.getElementById('fc2OptVoice').value;
+        state.fcSettings.audioRate = parseFloat(document.getElementById('fc2OptRate').value) || 1.0;
+        saveState();
+        if (!document.getElementById('fc2-view-study-card')?.classList.contains('hidden')) {
+          const card = studyQ[studyIdx];
+          if (card) {
+            document.getElementById('fc2FrontNote').classList.toggle('hidden', !(state.fcSettings.showFrontNote && !studySwap && card.frontNote));
+            const hasExtra = ((card.examples || []).some(e => e.sentence || e.meaning)) || !!card.backNote;
+            const showExtra = state.fcSettings.showBackExtra && hasExtra;
+            document.getElementById('fc2BackExtraWrap').classList.toggle('hidden', !showExtra);
+            document.getElementById('fc2BackScroll').classList.toggle('centered-only', !showExtra);
+          }
+        }
+      }
+
+      // List Mode
+      function renderStudyList() {
+        const hideQ = document.getElementById('fc2ChkHideQ').checked;
+        const hideA = document.getElementById('fc2ChkHideA').checked;
+        document.getElementById('fc2ListSub').textContent = `การ์ด ${studyQ.length} ใบ • แตะแถบเทาเพื่อแอบดูเฉลยทีละข้อ`;
+        document.getElementById('fc2ListRows').innerHTML = studyQ.map(c => {
+          const qt = studySwap ? c.back : c.front;
+          const at = studySwap ? c.front : c.back;
+          const isK = c.status === 'known';
+          return `
+            <div class="fc2-list-row">
+              <div class="fc2-list-cell ${hideQ ? 'masked' : ''}" onclick="this.classList.toggle('masked')">
+                <div class="font-semibold text-sm">${esc(qt)}</div>
+                ${(!studySwap && c.frontNote && state.fcSettings?.showFrontNote) ? `<div class="text-xs" style="color:var(--text-muted);opacity:0.72;">${esc(c.frontNote)}</div>` : ''}
+              </div>
+              <div class="fc2-list-cell ${hideA ? 'masked' : ''}" onclick="this.classList.toggle('masked')">
+                <div class="text-sm">${esc(at)}</div>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" class="fc2-icon-btn ghost" style="width:30px;height:30px;" onclick="FC2.speak('${esc(qt).replace(/'/g,"\\'")}')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+                <button type="button" class="fc2-icon-btn ghost" style="width:30px;height:30px;color:${isK ? 'var(--fc2-sage)' : 'var(--fc2-rose)'};" onclick="FC2.toggleListStatus('${c.id}')">${isK ? '✓' : '?'}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function toggleListStatus(cardId) {
+        const deck = getDeck();
+        const real = deck?.cards.find(c => c.id === cardId);
+        const qc = studyQ.find(c => c.id === cardId);
+        if (real) { real.status = real.status === 'known' ? 'unknown' : 'known'; syncCardToSheet(deck, real); }
+        if (qc && real) qc.status = real.status;
+        saveState();
+        renderStudyList();
+      }
+
+      function shuffleStudyList() { studyQ = shuffle(studyQ); renderStudyList(); showToast('สุ่มลำดับลิสต์แล้ว'); }
+
+      // ---- 4. Test Mode (Choice 4/5 + Typing + Timer) ----
+      function openTestSetupModal() {
+        const deck = getDeck();
+        if (!deck || !deck.cards.length) return showToast('กรุณาเพิ่มการ์ดก่อนเริ่มทดสอบ');
+        document.getElementById('fc2ModalTest').classList.remove('hidden');
+      }
+
+      function startTest() {
+        const deck = getDeck();
+        if (!deck) return;
+        testFmt = document.querySelector('input[name="fc2TestFmt"]:checked').value;
+        const scope = document.querySelector('input[name="fc2TestScope"]:checked').value;
+        testSwap = document.getElementById('fc2TestSwap').checked;
+        testTimerOn = document.getElementById('fc2TestTimer').checked;
+        testSec = parseInt(document.getElementById('fc2TestSec').value, 10) || 15;
+        let pool = scope === 'unknown' ? deck.cards.filter(c => c.status !== 'known') : [...deck.cards];
+        if (!pool.length) return showToast('ไม่มีการ์ดในขอบเขตที่เลือก');
+        testQ = shuffle(pool); testIdx = 0; testCorrect = 0; testMissed = [];
+        closeModal('fc2ModalTest');
+        goSub('test');
+        renderTestQ();
+      }
+
+      function stopTimer() { clearInterval(testTimerId); testTimerId = null; }
+
+      function renderTestQ() {
+        stopTimer();
+        const deck = getDeck();
+        const body = document.getElementById('fc2TestBody');
+        const tw = document.getElementById('fc2TestTimerWrap');
+
+        if (testIdx >= testQ.length) {
+          tw.classList.add('hidden');
+          const pct = Math.round((testCorrect / testQ.length) * 100);
+          if (deck) { deck.lastTestScore = pct; saveState(); syncDeckToSheet(deck); }
+          document.getElementById('fc2TestCounter').textContent = 'สรุปผล';
+          document.getElementById('fc2TestProg').style.width = '100%';
+          body.innerHTML = `
+            <div class="text-center flex flex-col items-center gap-3 py-4">
+              <div class="text-sm font-semibold" style="color:var(--text-muted);">ผลการทดสอบ</div>
+              <div style="font-size:46px;font-weight:700;color:var(--blue);">${pct}%</div>
+              <div class="text-sm">ตอบถูก <strong>${testCorrect}</strong> จาก <strong>${testQ.length}</strong> ข้อ</div>
+              ${testMissed.length ? `<div class="w-full text-left flex flex-col gap-2 mt-2" style="max-height:220px;overflow-y:auto;">${testMissed.map(m => `<div class="p-2.5 rounded-xl text-xs" style="background:var(--surface-2);"><strong>${esc(m.q)}</strong><br><span style="color:var(--text-muted);">เฉลย: ${esc(m.a)}</span></div>`).join('')}</div>` : `<div class="text-sm font-semibold" style="color:var(--fc2-sage);">ยอดเยี่ยม! ตอบถูกครบทุกข้อ</div>`}
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:8px;">
+                <button type="button" class="fc2-secondary-btn" onclick="FC2.goSub('overview')">กลับหน้าชุดการ์ด</button>
+                <button type="button" class="fc2-primary-btn" onclick="FC2.openTestSetupModal()">ทดสอบอีกครั้ง</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        testAnswered = false;
+        const card = testQ[testIdx];
+        const qt = testSwap ? card.back : card.front;
+        const at = testSwap ? card.front : card.back;
+        document.getElementById('fc2TestCounter').textContent = `${testIdx + 1} / ${testQ.length}`;
+        document.getElementById('fc2TestProg').style.width = `${((testIdx + 1) / testQ.length) * 100}%`;
+
+        if (testFmt === 'typing') {
+          body.innerHTML = `
+            <div class="flex-1 flex flex-col items-center justify-center text-center gap-2 py-4">
+              <button type="button" class="fc2-card-icon-btn" onclick="FC2.speak('${esc(qt).replace(/'/g,"\\'")}')" title="ฟังเสียง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+              <div class="text-3xl font-bold">${esc(qt)}</div>
+              <div class="text-xs hidden" style="color:var(--text-muted);" id="fc2TypeHint"></div>
+            </div>
+            <div class="flex flex-col gap-2.5">
+              <input type="text" id="fc2TypeInp" class="fc2-form-input" style="font-size:15.5px;padding:12px 14px;" placeholder="พิมพ์คำตอบ (ไทย / อังกฤษ / จีน)..." autocomplete="off" onkeydown="if(event.key==='Enter') FC2.checkTyping()" />
+              <div id="fc2TypeFb" class="hidden p-3 rounded-xl text-sm"></div>
+              <div class="flex gap-2" id="fc2TypeActs">
+                <button type="button" class="fc2-secondary-btn" onclick="FC2.showTypingHint()">คำใบ้</button>
+                <button type="button" class="fc2-secondary-btn" onclick="FC2.skipTyping()">ข้าม</button>
+                <button type="button" class="fc2-primary-btn" style="flex:1;" onclick="FC2.checkTyping()">ตรวจคำตอบ</button>
+              </div>
+            </div>
+          `;
+          setTimeout(() => document.getElementById('fc2TypeInp')?.focus(), 70);
+        } else {
+          const cnt = testFmt === 'choice5' ? 5 : 4;
+          const others = shuffle((deck?.cards || []).filter(c => c.id !== card.id)).slice(0, cnt - 1).map(c => testSwap ? c.front : c.back);
+          const opts = shuffle([at, ...others]);
+          body.innerHTML = `
+            <div class="flex-1 flex flex-col items-center justify-center text-center gap-2 py-4">
+              <button type="button" class="fc2-card-icon-btn" onclick="FC2.speak('${esc(qt).replace(/'/g,"\\'")}')" title="ฟังเสียง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+              <div class="text-3xl font-bold">${esc(qt)}</div>
+            </div>
+            <div class="flex flex-col gap-2">
+              ${opts.map((o, i) => `<button type="button" class="fc2-choice-btn" data-val="${esc(o)}" onclick="FC2.pickChoice(this,'${esc(o).replace(/'/g,"\\'")}','${esc(at).replace(/'/g,"\\'")}')"><span style="font-size:13px;font-weight:700;color:var(--text-muted);min-width:18px;">${i + 1}.</span><span>${esc(o)}</span></button>`).join('')}
+            </div>
+          `;
+        }
+
+        if (testTimerOn) {
+          tw.classList.remove('hidden');
+          testLeft = testSec;
+          const fill = document.getElementById('fc2TestTimerFill');
+          fill.classList.remove('urgent'); fill.style.width = '100%'; fill.textContent = testLeft;
+          testTimerId = setInterval(() => {
+            testLeft--;
+            fill.style.width = Math.max(0, (testLeft / testSec) * 100) + '%';
+            fill.textContent = testLeft;
+            if (testLeft <= 4) fill.classList.add('urgent');
+            if (testLeft <= 0) {
+              stopTimer();
+              if (!testAnswered) {
+                testAnswered = true;
+                testMissed.push({ q: qt, a: at });
+                showToast('หมดเวลา! เฉลย: ' + at);
+                setTimeout(() => { testIdx++; renderTestQ(); }, 900);
+              }
+            }
+          }, 1000);
+        } else tw.classList.add('hidden');
+      }
+
+      function pickChoice(btn, chosen, correct) {
+        if (testAnswered) return;
+        testAnswered = true; stopTimer();
+        const card = testQ[testIdx];
+        const qt = testSwap ? card.back : card.front;
+        document.querySelectorAll('.fc2-choice-btn').forEach(b => {
+          b.disabled = true;
+          if (b.dataset.val === correct) b.classList.add('correct');
+        });
+        if (chosen === correct) testCorrect++;
+        else { btn.classList.add('wrong'); testMissed.push({ q: qt, a: correct }); }
+        setTimeout(() => { testIdx++; renderTestQ(); }, 780);
+      }
+
+      function showTypingHint() {
+        const c = testQ[testIdx];
+        const at = testSwap ? c.front : c.back;
+        const el = document.getElementById('fc2TypeHint');
+        el.textContent = (!testSwap && c.frontNote) ? `คำใบ้: ${c.frontNote} • ขึ้นต้นด้วย "${at.slice(0, 2)}..."` : `คำใบ้: ขึ้นต้นด้วย "${at.slice(0, 2)}..."`;
+        el.classList.remove('hidden');
+      }
+
+      function checkTyping() {
+        if (testAnswered) { testIdx++; renderTestQ(); return; }
+        const val = (document.getElementById('fc2TypeInp')?.value || '').trim();
+        if (!val) return;
+        testAnswered = true; stopTimer();
+        const c = testQ[testIdx];
+        const qt = testSwap ? c.back : c.front;
+        const at = testSwap ? c.front : c.back;
+        const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
+        const ok = norm(val) === norm(at) || at.toLowerCase().split(/[/,()]/).map(s => s.trim()).filter(Boolean).includes(norm(val));
+        const fb = document.getElementById('fc2TypeFb');
+        const acts = document.getElementById('fc2TypeActs');
+        fb.classList.remove('hidden');
+        if (ok) {
+          testCorrect++;
+          fb.style.background = 'var(--fc2-sage-soft)'; fb.style.color = 'var(--fc2-sage)';
+          fb.innerHTML = `<strong>ถูกต้อง!</strong> เฉลย: ${esc(at)}`;
+          acts.innerHTML = `<button type="button" class="fc2-primary-btn" style="width:100%;" onclick="FC2.nextTestQ()">ข้อถัดไป →</button>`;
+        } else {
+          testMissed.push({ q: qt, a: at });
+          fb.style.background = 'var(--fc2-rose-soft)'; fb.style.color = 'var(--fc2-rose)';
+          fb.innerHTML = `<strong>ยังไม่ตรง</strong> • เฉลย: <strong>${esc(at)}</strong>`;
+          acts.innerHTML = `<button type="button" class="fc2-secondary-btn" onclick="FC2.overrideTyping()">ถือว่าถูก</button><button type="button" class="fc2-primary-btn" style="flex:1;" onclick="FC2.nextTestQ()">ข้อถัดไป →</button>`;
+        }
+      }
+
+      function nextTestQ() { testIdx++; renderTestQ(); }
+      function overrideTyping() { testMissed.pop(); testCorrect++; testIdx++; renderTestQ(); }
+      function skipTyping() {
+        if (testAnswered) return;
+        testAnswered = true; stopTimer();
+        const c = testQ[testIdx];
+        const qt = testSwap ? c.back : c.front;
+        const at = testSwap ? c.front : c.back;
+        testMissed.push({ q: qt, a: at });
+        showToast('เฉลย: ' + at);
+        setTimeout(() => { testIdx++; renderTestQ(); }, 700);
+      }
+
+      // ---- CRUD Decks & Cards ----
+      function updateCoverPrev() {
+        const box = document.getElementById('fc2DeckCoverPrev');
+        const btn = document.getElementById('fc2BtnClearCover');
+        if (tempCover) { box.style.backgroundImage = `url('${tempCover}')`; btn.classList.remove('hidden'); }
+        else { box.style.backgroundImage = ''; btn.classList.add('hidden'); }
+      }
+
+      function handleCoverUpload(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            const maxS = 420;
+            let w = img.width, h = img.height;
+            if (w > h && w > maxS) { h = Math.round(h * maxS / w); w = maxS; }
+            else if (h > maxS) { w = Math.round(w * maxS / h); h = maxS; }
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            tempCover = c.toDataURL('image/jpeg', 0.68);
+            updateCoverPrev();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      }
+
+      function clearCover() { tempCover = ''; updateCoverPrev(); }
+
+      function onDeckCourseSelectChange(selectedFolderId = '') {
+        const cid = document.getElementById('fc2InpDeckCourse')?.value || '';
+        const fWrap = document.getElementById('fc2DeckFolderField');
+        const fSel = document.getElementById('fc2InpDeckFolder');
+        if (!cid || !fWrap || !fSel) {
+          fWrap?.classList.add('hidden');
+          if (fSel) fSel.innerHTML = '';
+          return;
+        }
+        const c = (state.courses || []).find(x => x.id === cid);
+        const folders = c?.folders || [];
+        fSel.innerHTML = '<option value="">ไม่ระบุบท (ทั่วไปในวิชานี้)</option>' +
+          folders.map(f => `<option value="${esc(f.id)}" ${f.id === selectedFolderId ? 'selected' : ''}>${esc(f.title || f.name)}</option>`).join('');
+        fWrap.classList.remove('hidden');
+      }
+
+      function openDeckModal(deckId = '') {
+        ensureStore();
+        const d = deckId ? state.fcDecks.find(x => x.id === deckId) : null;
+        document.getElementById('fc2DeckModalHead').textContent = d ? 'แก้ไขชุดการ์ด' : (scopeFolderId ? 'เพิ่มหัวข้อใหม่ในบทนี้' : 'สร้างชุดการ์ดใหม่');
+        document.getElementById('fc2EditDeckId').value = d ? d.id : '';
+        document.getElementById('fc2InpDeckTitle').value = d ? d.title : '';
+        document.getElementById('fc2InpDeckTags').value = d ? (d.tags || []).join(', ') : (scopeCourseCode ? scopeCourseCode : '');
+        document.getElementById('fc2InpDeckStyle').value = d ? (d.coverStyle || 'fc2-pat-blue') : 'fc2-pat-blue';
+
+        // Course & Folder assignment selectors (auto-locked if opened inside a chapter, selectable in global Cards tab)
+        const cField = document.getElementById('fc2DeckCourseField');
+        const fField = document.getElementById('fc2DeckFolderField');
+        const cSel = document.getElementById('fc2InpDeckCourse');
+        if (cSel) {
+          const curCourseId = d ? (d.courseId || '') : (scopeCourseId || '');
+          const curFolderId = d ? (d.folderId || '') : (scopeFolderId || '');
+          cSel.innerHTML = '<option value="">ทั่วไป (ไม่ผูกวิชา)</option>' +
+            (state.courses || []).map(c => `<option value="${esc(c.id)}" ${c.id === curCourseId ? 'selected' : ''}>${esc(c.code)} — ${esc(c.name)}</option>`).join('');
+          if (scopeCourseId && scopeFolderId && !d) {
+            cField?.classList.add('hidden');
+            fField?.classList.add('hidden');
+          } else {
+            cField?.classList.remove('hidden');
+            onDeckCourseSelectChange(curFolderId);
+          }
+        }
+
+        tempCover = d ? (d.coverImage || '') : '';
+        updateCoverPrev();
+        document.getElementById('fc2ModalDeck').classList.remove('hidden');
+      }
+
+      function saveDeck() {
+        ensureStore();
+        const id = document.getElementById('fc2EditDeckId').value;
+        const title = document.getElementById('fc2InpDeckTitle').value.trim();
+        if (!title) return showToast('กรุณากรอกชื่อชุดการ์ด');
+        const tags = document.getElementById('fc2InpDeckTags').value.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
+        const coverStyle = document.getElementById('fc2InpDeckStyle').value;
+        const coverImage = tempCover || '';
+
+        let courseId = scopeCourseId || (document.getElementById('fc2InpDeckCourse')?.value || '');
+        let folderId = scopeFolderId || (document.getElementById('fc2InpDeckFolder')?.value || '');
+        if (id && !scopeFolderId) {
+          courseId = document.getElementById('fc2InpDeckCourse')?.value || '';
+          folderId = document.getElementById('fc2InpDeckFolder')?.value || '';
+        }
+        const cObj = (state.courses || []).find(x => x.id === courseId);
+        const fObj = cObj?.folders?.find(x => x.id === folderId);
+        const courseCode = cObj ? (cObj.code || '') : '';
+        const folderTitle = fObj ? (fObj.title || fObj.name || '') : '';
+
+        let savedDeck = null;
+        if (id) {
+          savedDeck = state.fcDecks.find(x => x.id === id);
+          if (savedDeck) {
+            savedDeck.title = title; savedDeck.tags = tags; savedDeck.coverStyle = coverStyle; savedDeck.coverImage = coverImage;
+            savedDeck.courseId = courseId; savedDeck.courseCode = courseCode; savedDeck.folderId = folderId; savedDeck.folderTitle = folderTitle;
+          }
+        } else {
+          savedDeck = {
+            id: 'deck_' + Date.now(), title, tags, coverStyle, coverImage,
+            courseId, courseCode, folderId, folderTitle,
+            lastTestScore: 0, round: 1, cards: []
+          };
+          state.fcDecks.unshift(savedDeck);
+          focusedIdx = 0;
+        }
+        saveState();
+        syncDeckToSheet(savedDeck);
+        closeModal('fc2ModalDeck');
+        renderPicker();
+        showToast('บันทึกชุดการ์ดและซิงก์แล้ว');
+      }
+
+      function deleteDeck(deckId) {
+        if (!confirm('ต้องการลบชุดการ์ดนี้ใช่หรือไม่?')) return;
+        state.fcDecks = (state.fcDecks || []).filter(d => d.id !== deckId);
+        saveState();
+        deleteDeckFromSheet(deckId);
+        renderPicker();
+        showToast('ลบชุดการ์ดแล้ว');
+      }
+
+      function openCardModal(cardId = '') {
+        const deck = getDeck();
+        const c = cardId ? deck?.cards.find(x => x.id === cardId) : null;
+        document.getElementById('fc2CardModalHead').textContent = c ? 'แก้ไขการ์ด' : 'เพิ่มการ์ดใหม่';
+        document.getElementById('fc2EditCardId').value = c ? c.id : '';
+        document.getElementById('fc2InpFront').value = c ? c.front : '';
+        document.getElementById('fc2InpFrontNote').value = c ? (c.frontNote || '') : '';
+        document.getElementById('fc2InpBack').value = c ? c.back : '';
+        document.getElementById('fc2InpPos').value = c ? (c.partOfSpeech || '') : '';
+        document.getElementById('fc2InpEx1').value = c?.examples?.[0]?.sentence || '';
+        document.getElementById('fc2InpEx1M').value = c?.examples?.[0]?.meaning || '';
+        document.getElementById('fc2InpEx2').value = c?.examples?.[1]?.sentence || '';
+        document.getElementById('fc2InpEx2M').value = c?.examples?.[1]?.meaning || '';
+        document.getElementById('fc2InpBackNote').value = c ? (c.backNote || '') : '';
+        document.getElementById('fc2ModalCard').classList.remove('hidden');
+      }
+
+      function saveCard() {
+        const deck = getDeck();
+        if (!deck) return;
+        const id = document.getElementById('fc2EditCardId').value;
+        const front = document.getElementById('fc2InpFront').value.trim();
+        const back = document.getElementById('fc2InpBack').value.trim();
+        if (!front || !back) return showToast('กรุณากรอกทั้งด้านหน้าและด้านหลังการ์ด');
+        const examples = [];
+        const e1 = document.getElementById('fc2InpEx1').value.trim(), e1m = document.getElementById('fc2InpEx1M').value.trim();
+        if (e1 || e1m) examples.push({ sentence: e1, meaning: e1m });
+        const e2 = document.getElementById('fc2InpEx2').value.trim(), e2m = document.getElementById('fc2InpEx2M').value.trim();
+        if (e2 || e2m) examples.push({ sentence: e2, meaning: e2m });
+
+        const payload = {
+          front, frontNote: document.getElementById('fc2InpFrontNote').value.trim(),
+          back, partOfSpeech: document.getElementById('fc2InpPos').value.trim(),
+          examples, backNote: document.getElementById('fc2InpBackNote').value.trim()
+        };
+
+        let savedCard = null;
+        if (id) {
+          savedCard = deck.cards.find(x => x.id === id);
+          if (savedCard) Object.assign(savedCard, payload);
+          const qc = studyQ.find(x => x.id === id);
+          if (qc) Object.assign(qc, payload);
+        } else {
+          savedCard = { id: 'card_' + Date.now(), ...payload, status: 'unknown' };
+          deck.cards.push(savedCard);
+        }
+        saveState();
+        syncDeckToSheet(deck);
+        syncCardToSheet(deck, savedCard);
+        closeModal('fc2ModalCard');
+        if (!document.getElementById('fc2-view-study-card')?.classList.contains('hidden')) renderStudyCard();
+        else renderOverview();
+        showToast('บันทึกการ์ดและซิงก์แล้ว');
+      }
+
+      function deleteCard(cardId) {
+        const deck = getDeck();
+        if (!deck) return;
+        deck.cards = deck.cards.filter(c => c.id !== cardId);
+        saveState();
+        deleteCardFromSheet(cardId);
+        renderOverview();
+        showToast('ลบการ์ดแล้ว');
+      }
+
+      return {
+        mountInModeBody, openHub, backFromOverview, goSub, refreshCurrentView, closeModal,
+        selectTag, onPickerFilterChange, toggleDD, setOverviewFilter, toggleCardStatus, resetDeckRound,
+        openStudyScopeModal, startStudy, flipCard, speak, speakFront, speakBack, judge, undo, editCurrentStudyCard,
+        toggleMenu, saveAudioNoteOpts, renderStudyList, toggleListStatus, shuffleStudyList,
+        openTestSetupModal, startTest, pickChoice, showTypingHint, checkTyping, nextTestQ, overrideTyping, skipTyping,
+        openDeckModal, onDeckCourseSelectChange, handleCoverUpload, clearCover, saveDeck, deleteDeck, openCardModal, saveCard, deleteCard
+      };
+    })();
 
     // Init App
     try {
