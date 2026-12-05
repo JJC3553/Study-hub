@@ -4865,14 +4865,19 @@
       if (!box) return;
       box.innerHTML = happyMessages.map(m => `
         <div class="happy-bubble ${m.role}">
-          <div>${escapeHTML(m.text)}</div>
+          <div style="white-space:pre-line;">${escapeHTML(m.text)}</div>
           ${m.choices ? `<div class="happy-choices">${m.choices.map(ch => `<button class="happy-choice-pill" onclick="onHappyChoice('${escapeHTML(ch.value)}')">${escapeHTML(ch.label)}</button>`).join('')}</div>` : ''}
         </div>`).join('');
       box.scrollTop = box.scrollHeight;
     }
 
-    function onHappyChoice(courseId) {
-      const c = state.courses.find(x => x.id === courseId);
+    function onHappyChoice(val) {
+      if (val && val.startsWith('nav:')) {
+        closeHappyChat();
+        switchMainTab(val.slice(4));
+        return;
+      }
+      const c = state.courses.find(x => x.id === val);
       if (!c) return;
       happyMessages.push({ role: 'user', text: `${c.code} — ${c.name}` });
       if (happyPendingIntent) {
@@ -4893,30 +4898,61 @@
       happyMessages.push({ role: 'user', text });
       renderHappyMessages();
 
-      // Match course mentioned in message
       const lower = text.toLowerCase();
       const matchedCourse = state.courses.find(c => lower.includes(c.code.toLowerCase()) || lower.includes(c.name.toLowerCase()));
 
-      // If API Key exists, ask Gemini
+      // หากใส่ Gemini API Key แล้ว ให้ส่งไปให้ Gemini ประมวลผล
       if (state.apiKey) {
         happyMessages.push({ role: 'bot', text: 'กำลังคิดสักครู่นะครับ...' });
         renderHappyMessages();
         try {
+          const now = new Date();
+          const todayISO = now.toISOString().slice(0, 10);
+          const dayNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+          const todayInfo = `${todayISO} (วัน${dayNames[now.getDay()]})`;
           const courseListStr = state.courses.map(c => `${c.id}:${c.code}(${c.name})`).join(', ');
-          const prompt = `คุณคือ "น้องแฮปปี้" ผู้ช่วยในแอป Study Hub ตอบกลับสั้นกระชับเป็น JSON เท่านั้น:
-{"reply":"ข้อความตอบกลับสั้นๆ","needCourse":false,"courseId":"idวิชาหรือnull","createFolder":"ชื่อแฟ้มใหม่หรือnull","summaryHtml":"HTMLสรุปสั้นๆหรือnull","addFlashcards":[{"front":"...","back":"..."}],"navigateTab":"home|courses|grades|todo|null","mode":"summary|flashcards|quiz|grades|null"}
-รายวิชาที่มี: ${courseListStr}
-ถ้าผู้ใช้สั่งสร้างสรุป/แฟ้ม/แฟลชการ์ด แต่ไม่ชัดเจนว่าวิชาไหน ให้ตั้ง needCourse:true และถามสั้นๆ
-คำสั่งผู้ใช้: ${text}`;
+
+          const prompt = `คุณคือ "น้องแฮปปี้" ผู้ช่วยในแอป Study Hub ตอบกลับเป็น JSON เท่านั้น:
+{
+  "reply": "ข้อความตอบกลับสั้นๆ",
+  "needCourse": false,
+  "courseId": "idวิชาหรือnull",
+  "createFolder": "ชื่อแฟ้มใหม่หรือnull",
+  "summaryHtml": "HTMLสรุปสั้นๆหรือnull",
+  "addFlashcards": [{"front": "...", "back": "..."}],
+  "addTasks": [{"title": "ชื่องานหรือหัวข้อสอบ", "courseId": "idวิชาที่ตรงที่สุด", "date": "YYYY-MM-DD", "time": "HH:MM", "notes": "รายละเอียดเพิ่มเติมเช่นชื่อครูหรือคาบ"}],
+  "navigateTab": "home|courses|grades|todo|null",
+  "mode": "summary|flashcards|quiz|grades|null"
+}
+วันนี้คือ ${todayInfo}
+รายวิชาที่มีในระบบ: ${courseListStr}
+
+กติกาสำคัญ:
+1. ถ้าผู้ใช้ส่งรายการการบ้าน งานค้าง หรืองานสอบ (ไม่ว่าจะ 1 ข้อหรือหลายข้อ เช่น มี [], •, การบ้าน, สอบ, ส่งวันที่) ให้แกะทุกรายการใส่ใน "addTasks" (ห้ามตั้ง needCourse:true และห้ามตั้ง navigateTab:"todo" แทนการเพิ่มงาน)
+   - จับคู่ courseId ให้ตรงกับรายวิชาที่มีมากที่สุด (เช่น ชีวะ->bio, เคมี->che, ฟิสิกส์->phy, นาฏศิลป์->art, คณิต->mat, ไทย->tha, อังกฤษ->eng, สังคม->soc, คอม->com ถ้าไม่ระบุวิชาให้ใช้ 'clb')
+   - แปลงวันที่ให้เป็น YYYY-MM-DD อิงจากวันนี้ (ถ้าไม่ระบุวันที่ให้ใช้วันนี้ ${todayISO}) และเวลา default เป็น "12:00"
+2. ถ้าผู้ใช้แค่บอกให้เปิดดูหน้า Tasks โดยไม่มีรายการงาน ค่อยตั้ง navigateTab:"todo"
+3. ถ้าผู้ใช้สั่งสร้างสรุป/แฟ้ม/แฟลชการ์ด แต่ไม่ชัดเจนว่าวิชาไหน ค่อยตั้ง needCourse:true
+
+คำสั่งผู้ใช้:
+${text}`;
+
           const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: 'application/json' } })
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
           });
           const data = await res.json();
-          const cmd = JSON.parse(data.candidates[0].content.parts[0].text);
+          if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const cmd = JSON.parse(rawText.replace(/```json|```/g, '').trim());
           happyMessages.pop();
-          if (cmd.needCourse && !cmd.courseId) {
+
+          if (cmd.needCourse && !cmd.courseId && !(Array.isArray(cmd.addTasks) && cmd.addTasks.length)) {
             happyPendingIntent = cmd;
             happyMessages.push({
               role: 'bot',
@@ -4926,18 +4962,27 @@
             renderHappyMessages();
             return;
           }
-          executeHappyAction(cmd);
+          await executeHappyAction(cmd);
           return;
         } catch (e) {
           happyMessages.pop();
+          happyMessages.push({
+            role: 'bot',
+            text: `เรียก Gemini ไม่สำเร็จ (${e.message || 'ตรวจสอบ API Key / ชื่อโมเดลในปุ่มฟันเฟือง'}) ครับ`
+          });
+          renderHappyMessages();
+          return;
         }
       }
 
-      // Smart local fallback when no API key is set
+      // กรณีไม่ได้ใส่ API Key (Local Fallback)
       if (lower.includes('การบ้าน') || lower.includes('todo') || lower.includes('งาน')) {
-        happyMessages.push({ role: 'bot', text: 'พาไปหน้า Tasks ให้แล้วครับ' });
+        happyMessages.push({
+          role: 'bot',
+          text: 'หากต้องการให้น้องแฮปปี้แกะรายการการบ้านและเพิ่มลง Tasks อัตโนมัติ กรุณาใส่ Gemini API Key ที่ปุ่มฟันเฟืองมุมขวาบนก่อนนะครับ',
+          choices: [{ label: 'เปิดหน้า Tasks →', value: 'nav:todo' }]
+        });
         renderHappyMessages();
-        setTimeout(() => { closeHappyChat(); switchMainTab('todo'); }, 450);
         return;
       }
       if (lower.includes('เกรด') || lower.includes('คะแนน')) {
@@ -4989,13 +5034,78 @@
       renderHappyMessages();
     }
 
-    function executeHappyAction(cmd) {
+    async function executeHappyAction(cmd) {
+      // 1. เพิ่มการบ้าน / งานสอบลงหน้า Tasks + ซิงก์เข้า Google Sheets
+      if (Array.isArray(cmd.addTasks) && cmd.addTasks.length > 0) {
+        if (!state.todos) state.todos = [];
+        const todayISO = new Date().toISOString().slice(0, 10);
+        const added = [];
+        const syncPromises = [];
+
+        cmd.addTasks.forEach((t, idx) => {
+          const title = String(t.title || '').trim();
+          if (!title) return;
+          const course = state.courses.find(x =>
+            x.id === t.courseId ||
+            (t.courseId && x.code.toLowerCase() === String(t.courseId).toLowerCase())
+          ) || state.courses[0];
+          const courseId = course ? course.id : 'bio';
+          const courseCode = course ? course.code : 'TASK';
+          const date = /^\d{4}-\d{2}-\d{2}$/.test(String(t.date || '').trim())
+            ? String(t.date).trim()
+            : todayISO;
+          const time = /^\d{2}:\d{2}$/.test(String(t.time || '').trim())
+            ? String(t.time).trim()
+            : '12:00';
+          const notes = String(t.notes || '').trim();
+          const newId = 'TASK-' + Date.now() + '-' + idx;
+
+          const item = { id: newId, title, courseId, date, time, done: false };
+          state.todos.push(item);
+          added.push({ ...item, courseCode });
+
+          syncPromises.push(
+            SheetAPI.add('Tasks', {
+              Task_ID: newId,
+              Course: courseCode,
+              Title: title,
+              Due_Date: date,
+              Due_Time: time,
+              Status: 'Pending',
+              Notes: notes
+            }).catch(err => console.warn('Sheet add Task error:', err))
+          );
+        });
+
+        saveState();
+        updateTodoBadge();
+        if (typeof renderHome === 'function') renderHome();
+        if (typeof renderTodos === 'function') renderTodos();
+        await Promise.allSettled(syncPromises);
+
+        const listText = added
+          .map((t, i) => `${i + 1}. [${t.courseCode}] ${t.title} (${t.date})`)
+          .join('\n');
+
+        happyMessages.push({
+          role: 'bot',
+          text: `${cmd.reply || `เพิ่มลงหน้า Tasks และซิงก์เข้า Google Sheets ให้แล้ว ${added.length} รายการครับ:`}\n\n${listText}`,
+          choices: [{ label: 'เปิดหน้า Tasks →', value: 'nav:todo' }]
+        });
+        renderHappyMessages();
+        showToast(`เพิ่มงาน ${added.length} รายการและซิงก์แล้ว`);
+        return;
+      }
+
+      // 2. เปลี่ยนหน้าหลัก
       if (cmd.navigateTab && ['home', 'courses', 'grades', 'todo'].includes(cmd.navigateTab)) {
         happyMessages.push({ role: 'bot', text: cmd.reply || 'พาไปให้แล้วครับ' });
         renderHappyMessages();
         setTimeout(() => { closeHappyChat(); switchMainTab(cmd.navigateTab); }, 400);
         return;
       }
+
+      // 3. สร้างแฟ้ม / สรุป / แฟลชการ์ด
       const c = state.courses.find(x => x.id === cmd.courseId) || state.courses[0];
       if (!c) return;
       if (!c.folders) c.folders = [];
@@ -5021,6 +5131,7 @@
         targetFolder.flashcards = [...(targetFolder.flashcards || []), ...cmd.addFlashcards];
       }
       saveState();
+      if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveFolder(c.id, targetFolder);
       happyMessages.push({ role: 'bot', text: cmd.reply || 'จัดให้เรียบร้อยแล้วครับ' });
       renderHappyMessages();
       setTimeout(() => {
@@ -5033,7 +5144,6 @@
         openSelectedFolder();
       }, 450);
     }
-
     // ==================== SETTINGS & EXPORT ====================
     function openSettings() {
       showFormModal(`
