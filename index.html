@@ -8,6 +8,8 @@
   <title>Study Hub</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
@@ -964,7 +966,7 @@
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
         <span class="badge" id="todoBadge">0</span>
       </button>
-      <button class="icon-btn" id="syncSheetBtn" title="ซิงก์ข้อมูล Google Sheets" onclick="syncFromGoogleSheet(false)">
+      <button class="icon-btn" id="syncSheetBtn" title="ซิงก์ข้อมูล (Google Sheets + Firebase)" onclick="syncAllCloudData(false)">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
       </button>
       <button class="icon-btn" title="สำรองข้อมูล (.json)" onclick="exportBackup()">
@@ -1855,7 +1857,7 @@
       if (!state.courseShelfCounts) state.courseShelfCounts = {};
       const key = shelfActiveCourseId || 'all';
       state.courseShelfCounts[key] = Math.max(3, Number(state.courseShelfCounts[key]) || 3) + 1;
-      saveState(); renderBookshelf(); showToast('เพิ่มชั้นวางแล้ว');
+      saveState(); if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveBookshelf(); renderBookshelf(); showToast('เพิ่มชั้นวางแล้ว');
     }
 
     function armBookForMove(bookId) {
@@ -2066,6 +2068,7 @@
                   state.pdfBooks.push(moved);
                 }
                 saveState();
+                if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveBookshelf();
                 showToast('ย้ายตำแหน่งหนังสือแล้ว');
               }
             }
@@ -2166,7 +2169,7 @@
           coverTheme: tmpBookTheme,
           customPages: null
         });
-        saveState(); closeFormModal(); renderBookshelf(); showToast('เพิ่มหนังสือแบบลิงก์แล้ว');
+        saveState(); if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveBookshelf(); closeFormModal(); renderBookshelf(); showToast('เพิ่มหนังสือแบบลิงก์แล้ว');
         return;
       }
 
@@ -2191,7 +2194,7 @@
         coverTheme: tmpBookTheme,
         customPages: null
       });
-      saveState(); closeFormModal(); renderBookshelf(); showToast('เพิ่มหนังสือแล้ว');
+      saveState(); if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveBookshelf(); closeFormModal(); renderBookshelf(); showToast('เพิ่มหนังสือแล้ว');
     }
 
     function openEditPdfCoverModal(bookId) {
@@ -2246,7 +2249,7 @@
       }
       const coverFile = document.getElementById('editPdfCoverInput')?.files?.[0];
       if (coverFile) b.coverImg = await compressImageDataUrl(coverFile, 420);
-      saveState(); closeFormModal(); renderBookshelf(); showToast('อัปเดตหนังสือแล้ว');
+      saveState(); if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveBookshelf(); closeFormModal(); renderBookshelf(); showToast('อัปเดตหนังสือแล้ว');
     }
 
     async function deletePdfBook(bookId) {
@@ -2256,7 +2259,7 @@
         const tx = db.transaction('pdfs', 'readwrite');
         tx.objectStore('pdfs').delete(bookId);
       } catch (e) {}
-      saveState(); renderBookshelf(); showToast('ลบหนังสือแล้ว');
+      saveState(); if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveBookshelf(); renderBookshelf(); showToast('ลบหนังสือแล้ว');
     }
 
     // PDF Reader with Add Blank Page & Delete Page
@@ -3312,6 +3315,7 @@
       const editor = document.getElementById('notionEditor'), f = getActiveFolder();
       if (!editor || !f) return;
       f.summaryHtml = editor.innerHTML; f.summary = editor.innerText.trim(); saveState();
+      if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f);
       const dot = document.getElementById('snSaveDot');
       if (dot) { dot.classList.remove('saving'); dot.classList.add('saved'); }
     }
@@ -3591,10 +3595,10 @@
       };
       const endDraw = () => {
         if (summaryToolMode === 'view' && laserActive) { drawing = false; return; }
-        if (lassoDragging) { lassoDragging = false; lassoLastPt = null; saveState(); return; }
+        if (lassoDragging) { lassoDragging = false; lassoLastPt = null; saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f); return; }
         if (!drawing) return; drawing = false;
         if (inkTool === 'lasso') { finalizeLassoSelection(); return; }
-        currentStroke = null; saveState();
+        currentStroke = null; saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f);
       };
       canvas.onpointerup = endDraw; canvas.onpointercancel = endDraw;
     }
@@ -3631,12 +3635,12 @@
       const f = getActiveFolder(); if (!f || !lassoSelectedIndices.length) return;
       const toRemove = new Set(lassoSelectedIndices);
       f.inkStrokes = (f.inkStrokes || []).filter((_, i) => !toRemove.has(i));
-      lassoSelectedIndices = []; lassoBox = null; saveState(); renderModeContent(); showToast('ลบเส้นที่เลือกแล้ว');
+      lassoSelectedIndices = []; lassoBox = null; saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f); renderModeContent(); showToast('ลบเส้นที่เลือกแล้ว');
     }
     function recolorLassoSelection() {
       const f = getActiveFolder(); if (!f || !lassoSelectedIndices.length) return;
       lassoSelectedIndices.forEach(idx => { if (f.inkStrokes[idx]) f.inkStrokes[idx].color = inkColor; });
-      saveState(); redrawInkCanvas(); showToast('เปลี่ยนสีเส้นที่เลือกแล้ว');
+      saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f); redrawInkCanvas(); showToast('เปลี่ยนสีเส้นที่เลือกแล้ว');
     }
     function redrawInkCanvas() {
       const canvas = document.getElementById('snInkCanvas'), f = getActiveFolder();
@@ -3680,16 +3684,16 @@
     }
     function undoInkStroke() {
       const f = getActiveFolder(); if (!f?.inkStrokes?.length) return;
-      inkRedoStack.push(f.inkStrokes.pop()); saveState(); renderModeContent();
+      inkRedoStack.push(f.inkStrokes.pop()); saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f); renderModeContent();
     }
     function redoInkStroke() {
       const f = getActiveFolder(); if (!f || !inkRedoStack.length) return;
       if (!f.inkStrokes) f.inkStrokes = [];
-      f.inkStrokes.push(inkRedoStack.pop()); saveState(); renderModeContent();
+      f.inkStrokes.push(inkRedoStack.pop()); saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f); renderModeContent();
     }
     function clearInkStrokes() {
       const f = getActiveFolder(); if (!f) return;
-      f.inkStrokes = []; inkRedoStack = []; lassoSelectedIndices = []; lassoBox = null; saveState(); renderModeContent(); showToast('ล้างเส้นวาดทั้งหมดแล้ว');
+      f.inkStrokes = []; inkRedoStack = []; lassoSelectedIndices = []; lassoBox = null; saveState(); if (typeof FirebaseSync !== 'undefined' && activeCourseId) FirebaseSync.scheduleSaveFolder(activeCourseId, f); renderModeContent(); showToast('ล้างเส้นวาดทั้งหมดแล้ว');
     }
 
     function renderModeContent() {
@@ -5123,9 +5127,22 @@
     function ensureFolder(course, folderName) {
       if (!course.folders) course.folders = [];
       const targetName = (folderName || 'ทั่วไป').trim();
-      let f = course.folders.find(x => (x.name || '').trim().toLowerCase() === targetName.toLowerCase());
+      let f = course.folders.find(x =>
+        ((x.title || x.name || '').trim().toLowerCase() === targetName.toLowerCase())
+      );
       if (!f) {
-        f = { id: 'f_sh_' + Date.now() + '_' + Math.floor(Math.random() * 1000), name: targetName, color: '#5c7ea8', summary: '', flashcards: [], quiz: [] };
+        f = {
+          id: 'f_sh_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+          title: targetName,
+          name: targetName,
+          tags: [],
+          pattern: PATTERNS[course.folders.length % PATTERNS.length],
+          summaryHtml: '',
+          summary: '',
+          inkStrokes: [],
+          flashcards: [],
+          quiz: []
+        };
         course.folders.push(f);
       }
       return f;
@@ -5224,6 +5241,28 @@
           });
         }
 
+
+        // 5. Summaries (from Google Sheets -> local & Firebase)
+        if (Array.isArray(data.Summaries)) {
+          data.Summaries.forEach(row => {
+            const summaryHtml = String(row.Summary_HTML || '').trim();
+            const folderTitle = String(row.Folder || row.Title || '').trim();
+            if (!summaryHtml || !folderTitle) return;
+            const c = findCourseBySheetKey(row.Course);
+            if (!c) return;
+            const f = ensureFolder(c, folderTitle);
+            if (row.Tags) {
+              const rowTags = String(row.Tags).split(',').map(s => s.trim()).filter(Boolean);
+              if (rowTags.length) f.tags = [...new Set([...(f.tags || []), ...rowTags])];
+            }
+            if (!f.summaryHtml || f.summaryHtml.trim() !== summaryHtml) {
+              f.summaryHtml = summaryHtml;
+              addedCount++;
+              if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveFolder(c.id, f);
+            }
+          });
+        }
+
         saveState();
         updateTodoBadge();
         if (typeof renderHome === 'function') renderHome();
@@ -5242,12 +5281,180 @@
       }
     }
 
+
+    // ==================== FIREBASE FIRESTORE SYNC (SUMMARIES, INK & BOOKSHELF) ====================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyA1Mr8L3MXAPfuG-RO4QC1oYVC0me_rOWY",
+      authDomain: "study-hub-8ac28.firebaseapp.com",
+      projectId: "study-hub-8ac28",
+      storageBucket: "study-hub-8ac28.firebasestorage.app",
+      messagingSenderId: "291405060676",
+      appId: "1:291405060676:web:d68bcc115c2b562e873a11",
+      measurementId: "G-B3SBXDZ0F8"
+    };
+
+    const FirebaseSync = (() => {
+      let db = null;
+      const folderTimers = {};
+      let bookshelfTimer = null;
+
+      function init() {
+        try {
+          if (typeof firebase === 'undefined') return null;
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          db = firebase.firestore();
+          return db;
+        } catch (err) {
+          console.warn('Firebase init warning:', err);
+          return null;
+        }
+      }
+
+      function getDb() {
+        return db || init();
+      }
+
+      async function saveFolderNow(courseId, folder) {
+        const database = getDb();
+        if (!database || !courseId || !folder || !folder.id) return;
+        try {
+          const docId = `${courseId}__${folder.id}`;
+          await database.collection('studyHub_folders').doc(docId).set({
+            courseId,
+            folderId: folder.id,
+            title: folder.title || folder.name || 'ไม่มีชื่อ',
+            tags: folder.tags || [],
+            pattern: folder.pattern || 'pat-dots',
+            summaryHtml: folder.summaryHtml || '',
+            summary: folder.summary || '',
+            inkStrokes: folder.inkStrokes || [],
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Firebase saveFolder error:', err);
+        }
+      }
+
+      function scheduleSaveFolder(courseId, folder) {
+        if (!courseId || !folder || !folder.id) return;
+        const key = `${courseId}__${folder.id}`;
+        clearTimeout(folderTimers[key]);
+        folderTimers[key] = setTimeout(() => saveFolderNow(courseId, folder), 900);
+      }
+
+      async function saveBookshelfNow() {
+        const database = getDb();
+        if (!database) return;
+        try {
+          await database.collection('studyHub_meta').doc('bookshelf').set({
+            pdfBooks: state.pdfBooks || [],
+            courseShelfCounts: state.courseShelfCounts || {},
+            courseShelfTags: state.courseShelfTags || {},
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Firebase saveBookshelf error:', err);
+        }
+      }
+
+      function scheduleSaveBookshelf() {
+        clearTimeout(bookshelfTimer);
+        bookshelfTimer = setTimeout(saveBookshelfNow, 700);
+      }
+
+      async function loadAll() {
+        const database = getDb();
+        if (!database) return 0;
+        let syncedItems = 0;
+        try {
+          // 1. Load Bookshelf
+          const bsDoc = await database.collection('studyHub_meta').doc('bookshelf').get();
+          if (bsDoc.exists) {
+            const d = bsDoc.data() || {};
+            if (Array.isArray(d.pdfBooks) && d.pdfBooks.length) {
+              const localIds = new Set((state.pdfBooks || []).map(b => b.id));
+              const merged = [...(state.pdfBooks || [])];
+              d.pdfBooks.forEach(remoteBook => {
+                if (!localIds.has(remoteBook.id)) {
+                  merged.push(remoteBook);
+                  syncedItems++;
+                } else {
+                  const idx = merged.findIndex(x => x.id === remoteBook.id);
+                  if (idx > -1) merged[idx] = { ...merged[idx], ...remoteBook };
+                }
+              });
+              state.pdfBooks = merged;
+            }
+            if (d.courseShelfCounts) state.courseShelfCounts = { ...(state.courseShelfCounts || {}), ...d.courseShelfCounts };
+            if (d.courseShelfTags) state.courseShelfTags = { ...(state.courseShelfTags || {}), ...d.courseShelfTags };
+          }
+
+          // 2. Load Folders (Summaries + Ink Strokes)
+          const snap = await database.collection('studyHub_folders').get();
+          snap.forEach(doc => {
+            const d = doc.data();
+            if (!d || !d.courseId || !d.folderId) return;
+            const c = state.courses.find(x => x.id === d.courseId);
+            if (!c) return;
+            if (!c.folders) c.folders = [];
+            let f = c.folders.find(x => x.id === d.folderId);
+            if (!f) {
+              f = {
+                id: d.folderId,
+                title: d.title || 'ไม่มีชื่อ',
+                tags: d.tags || [],
+                pattern: d.pattern || 'pat-dots',
+                summaryHtml: d.summaryHtml || '',
+                summary: d.summary || '',
+                inkStrokes: d.inkStrokes || [],
+                flashcards: [],
+                quiz: []
+              };
+              c.folders.push(f);
+              syncedItems++;
+            } else {
+              if (d.summaryHtml && d.summaryHtml !== f.summaryHtml) { f.summaryHtml = d.summaryHtml; syncedItems++; }
+              if (d.summary) f.summary = d.summary;
+              if (Array.isArray(d.inkStrokes) && d.inkStrokes.length) { f.inkStrokes = d.inkStrokes; }
+              if (d.title) f.title = d.title;
+              if (Array.isArray(d.tags)) f.tags = d.tags;
+            }
+          });
+
+          saveState();
+          if (typeof renderHome === 'function') renderHome();
+          if (typeof renderBookshelf === 'function' && !document.getElementById('view-bookshelf')?.classList.contains('hidden')) renderBookshelf();
+          if (activeCourseId && activeFolderId && typeof renderModeContent === 'function') renderModeContent();
+        } catch (err) {
+          console.warn('Firebase loadAll error:', err);
+        }
+        return syncedItems;
+      }
+
+      return { init, loadAll, scheduleSaveFolder, scheduleSaveBookshelf, saveFolderNow, saveBookshelfNow };
+    })();
+
+    async function syncAllCloudData(silent = false) {
+      const btn = document.getElementById('syncSheetBtn');
+      if (btn) btn.classList.add('syncing');
+      try {
+        await Promise.allSettled([
+          syncFromGoogleSheet(true),
+          FirebaseSync.loadAll()
+        ]);
+        if (!silent) showToast('ซิงก์ Google Sheets และ Firebase เรียบร้อยแล้ว');
+      } finally {
+        if (btn) btn.classList.remove('syncing');
+      }
+    }
+
     // Init App
     try {
       initTheme();
       updateTodoBadge();
       renderHome();
-      syncFromGoogleSheet(true);
+      FirebaseSync.init();
+      syncAllCloudData(true);
     } catch (err) {
       console.error('Study Hub init error:', err);
     }
