@@ -1678,7 +1678,10 @@
       });
 
       document.getElementById('courseGrid').innerHTML = list.map(c => {
-        const due = state.todos.filter(t => t.courseId === c.id && !t.done).slice(0, 2);
+        const due = state.todos
+          .filter(t => t.courseId === c.id && !t.done)
+          .sort((a, b) => ((a.date || '9999-12-31') + ' ' + (a.time || '23:59')).localeCompare((b.date || '9999-12-31') + ' ' + (b.time || '23:59')))
+          .slice(0, 2);
         return `
           <div class="course-card" onclick="openCourse('${c.id}')">
             <div class="card-cover ${c.pattern || 'pat-dots'}" ${c.image ? `style="background-image:url('${c.image}')"` : ''}>
@@ -4725,8 +4728,14 @@
       document.getElementById('taskRingPct').textContent = pct + '%';
       document.getElementById('taskRingSub').textContent = `${doneCount}/${totalCount} Complete`;
 
-      const due = inRange.filter(t => !t.done);
-      const completed = inRange.filter(t => t.done);
+      const sortByNearestDate = (a, b) => {
+     const dateA = (a.date || '9999-12-31') + ' ' + (a.time || '23:59');
+     const dateB = (b.date || '9999-12-31') + ' ' + (b.time || '23:59');
+     return dateA.localeCompare(dateB);
+   };
+
+   const due = inRange.filter(t => !t.done).sort(sortByNearestDate);
+   const completed = inRange.filter(t => t.done).sort(sortByNearestDate);
       const renderRow = t => {
         const c = state.courses.find(x => x.id === t.courseId);
         return `
