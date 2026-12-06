@@ -2039,6 +2039,8 @@
       pdfBooks: [],
       courseShelfCounts: {},
       courseShelfTags: {},
+      deletedCourseIds: [],
+      deletedFolderKeys: [],
       customHlColors: [],
       snPenPalette: ['#6dabc9', '#f29568', '#16181d', '#c75c46', '#facc15'],
       snThicknessPresets: [3, 6, 12],
@@ -2055,9 +2057,10 @@
           const parsed = JSON.parse(raw);
           const merged = Object.assign({}, base, parsed);
           if (Array.isArray(parsed.courses)) {
+            const deletedSet = new Set(Array.isArray(parsed.deletedCourseIds) ? parsed.deletedCourseIds : []);
             const existingIds = new Set(parsed.courses.map(c => c.id));
-            const missing = base.courses.filter(c => !existingIds.has(c.id));
-            merged.courses = [...parsed.courses, ...missing];
+            const missing = base.courses.filter(c => !existingIds.has(c.id) && !deletedSet.has(c.id));
+            merged.courses = [...parsed.courses.filter(c => !deletedSet.has(c.id)), ...missing];
           }
           return merged;
         }
@@ -2311,7 +2314,12 @@
 
     function toggleStar(id) {
       const c = state.courses.find(x => x.id === id);
-      if (c) { c.starred = !c.starred; saveState(); renderHome(); }
+      if (c) {
+        c.starred = !c.starred;
+        saveState();
+        if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveCourses();
+        renderHome();
+      }
     }
 
     function openCourseModal(editId) {
@@ -2346,7 +2354,9 @@
       const c = state.courses.find(x => x.id === id);
       if (!c) return;
       c.image = '';
-      saveState(); closeFormModal(); renderHome(); showToast('ลบรูปปกวิชาแล้ว');
+      saveState();
+      if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveCourses();
+      closeFormModal(); renderHome(); showToast('ลบรูปปกวิชาแล้ว');
     }
 
     async function saveCourse(editId) {
@@ -2370,15 +2380,26 @@
           image: imgData || '', starred: false, tags, grades: [], folders: []
         });
       }
-      saveState(); closeFormModal(); renderHome(); showToast('บันทึกรายวิชาแล้ว');
+      saveState();
+      if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveCourses();
+      closeFormModal(); renderHome(); showToast('บันทึกรายวิชาแล้ว');
     }
 
     function deleteCourse(id) {
+      const target = state.courses.find(x => x.id === id);
+      const folderIds = (target?.folders || []).map(f => f.id);
       state.courses = state.courses.filter(x => x.id !== id);
+      if (!Array.isArray(state.deletedCourseIds)) state.deletedCourseIds = [];
+      if (!state.deletedCourseIds.includes(id)) state.deletedCourseIds.push(id);
       if (Array.isArray(state.fcDecks)) {
         state.fcDecks = state.fcDecks.filter(d => d.courseId !== id);
       }
-      saveState(); closeFormModal(); renderHome(); showToast('ลบรายวิชาแล้ว');
+      saveState();
+      if (typeof FirebaseSync !== 'undefined') {
+        folderIds.forEach(fid => FirebaseSync.deleteFolderNow(id, fid));
+        FirebaseSync.scheduleSaveCourses();
+      }
+      closeFormModal(); renderHome(); showToast('ลบรายวิชาแล้ว');
     }
 
     // ==================== MY BOOK (BOOKSHELF) ====================
@@ -3285,7 +3306,9 @@
       const f = c?.folders.find(x => x.id === id);
       if (!f) return;
       f.image = '';
-      saveState(); closeFormModal(); renderCoverflow(); showToast('ลบรูปปกแฟ้มแล้ว');
+      saveState();
+      if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveFolder(c.id, f);
+      closeFormModal(); renderCoverflow(); showToast('ลบรูปปกแฟ้มแล้ว');
     }
 
     async function saveFolder(editId) {
@@ -3296,36 +3319,52 @@
       const tags = (document.getElementById('mfTags')?.value || '').split(',').map(s => s.trim()).filter(Boolean);
       const file = document.getElementById('mfImg')?.files?.[0];
       const imgData = file ? await compressImageDataUrl(file, 480) : '';
+      let savedFolder = null;
       if (editId) {
         const f = c.folders.find(x => x.id === editId);
         if (f) {
           f.title = title; f.tags = tags;
           if (imgData) f.image = imgData;
+          savedFolder = f;
         }
       } else {
-        c.folders.push({
+        savedFolder = {
           id: 'f_' + Date.now(), title, tags,
           pattern: PATTERNS[c.folders.length % PATTERNS.length],
           image: imgData || '',
           summaryHtml: '', inkStrokes: [], flashcards: [], quiz: []
-        });
+        };
+        c.folders.push(savedFolder);
         cfIndex = c.folders.length - 1;
         cfTarget = cfIndex;
       }
-      saveState(); closeFormModal(); renderCoverflow(); showToast('บันทึกแฟ้มแล้ว');
+      saveState();
+      if (typeof FirebaseSync !== 'undefined' && savedFolder) {
+        FirebaseSync.scheduleSaveFolder(c.id, savedFolder);
+        FirebaseSync.scheduleSaveCourses();
+      }
+      closeFormModal(); renderCoverflow(); showToast('บันทึกแฟ้มแล้ว');
     }
 
     function deleteFolder(id) {
       const c = getActiveCourse();
       if (!c) return;
       c.folders = c.folders.filter(x => x.id !== id);
+      if (!Array.isArray(state.deletedFolderKeys)) state.deletedFolderKeys = [];
+      const fKey = `${c.id}__${id}`;
+      if (!state.deletedFolderKeys.includes(fKey)) state.deletedFolderKeys.push(fKey);
       if (Array.isArray(state.fcDecks)) {
         state.fcDecks = state.fcDecks.filter(d => !(d.courseId === c.id && d.folderId === id));
       }
       cfIndex = Math.max(0, Math.min(cfIndex, c.folders.length - 1));
       cfTarget = cfIndex;
       cfLifted = false;
-      saveState(); closeFormModal(); renderCoverflow(); showToast('ลบแฟ้มแล้ว');
+      saveState();
+      if (typeof FirebaseSync !== 'undefined') {
+        FirebaseSync.deleteFolderNow(c.id, id);
+        FirebaseSync.scheduleSaveCourses();
+      }
+      closeFormModal(); renderCoverflow(); showToast('ลบแฟ้มแล้ว');
     }
 
     // ==================== CURVED MODE PICKER (60FPS WHEEL) ====================
@@ -5724,9 +5763,14 @@ ${text}`;
     // ==================== SETTINGS & EXPORT ====================
     function openSettings() {
       showFormModal(`
-        <h3 class="text-lg font-bold m-0 mb-4">ตั้งค่า Gemini API</h3>
-        <div class="field"><label>API Key</label><input type="password" id="stKey" value="${escapeHTML(state.apiKey || '')}" placeholder="AIza..."></div>
+        <h3 class="text-lg font-bold m-0 mb-4">ตั้งค่า &amp; ซิงก์ข้อมูล</h3>
+        <div class="field"><label>Gemini API Key</label><input type="password" id="stKey" value="${escapeHTML(state.apiKey || '')}" placeholder="AIza..."></div>
         <div class="field"><label>Model</label><input id="stModel" value="${escapeHTML(state.model || 'gemini-2.5-flash')}"></div>
+        <div class="mt-4 pt-3" style="border-top:1px solid var(--border);">
+          <div class="text-xs font-semibold mb-2" style="color:var(--text-muted);">ซิงก์รายวิชา การติดดาว และแฟ้ม (Firebase)</div>
+          <button type="button" class="btn-soft" style="width:100%;justify-content:center;" onclick="closeFormModal();FirebaseSync.pushAllLocalToCloud(false)">ส่งรายวิชา การติดดาว และแฟ้มจากเครื่องนี้ขึ้น Cloud</button>
+          <div class="text-xs mt-1.5" style="color:var(--text-muted);">ใช้ปุ่มนี้บนเครื่องหลักครั้งแรก เพื่อให้คอมและมือถือแสดงรายวิชาเหมือนกัน</div>
+        </div>
         <div class="flex justify-end gap-2 mt-4">
           <button class="btn-soft" onclick="closeFormModal()">ยกเลิก</button>
           <button class="btn-blue" onclick="state.apiKey=document.getElementById('stKey').value.trim();state.model=document.getElementById('stModel').value.trim()||'gemini-2.5-flash';saveState();initTheme();closeFormModal();showToast('บันทึกการตั้งค่าแล้ว');">บันทึก</button>
@@ -5817,14 +5861,24 @@ ${text}`;
       }
     };
 
-    function findCourseBySheetKey(key) {
+    function findCourseBySheetKey(key, folderName = '') {
       if (!key) return state.courses[0] || null;
       const k = String(key).trim().toLowerCase();
-      return state.courses.find(c =>
+      const matches = (state.courses || []).filter(c =>
         (c.code && c.code.toLowerCase() === k) ||
         (c.id && c.id.toLowerCase() === k) ||
         (c.name && c.name.toLowerCase() === k)
-      ) || state.courses[0] || null;
+      );
+      if (!matches.length) return state.courses[0] || null;
+      if (matches.length === 1) return matches[0];
+      const fNorm = String(folderName || '').trim().toLowerCase();
+      if (fNorm) {
+        const withFolder = matches.find(c => (c.folders || []).some(f => ((f.title || f.name || '').trim().toLowerCase() === fNorm)));
+        if (withFolder) return withFolder;
+      }
+      const starredMatch = matches.find(c => c.starred);
+      if (starredMatch) return starredMatch;
+      return matches[0];
     }
 
     function ensureFolder(course, folderName) {
@@ -5897,7 +5951,7 @@ ${text}`;
             if (deckId) {
               const rawCourse = String(row.Course || '').trim();
               const rawFolder = String(row.Folder || '').trim();
-              const matchedCourse = rawCourse ? findCourseBySheetKey(rawCourse) : null;
+              const matchedCourse = rawCourse ? findCourseBySheetKey(rawCourse, rawFolder) : null;
               const matchedFolder = matchedCourse ? ensureFolder(matchedCourse, rawFolder || 'ทั่วไป') : null;
 
               let deck = state.fcDecks.find(d => d.id === deckId);
@@ -5947,7 +6001,7 @@ ${text}`;
               return;
             }
 
-            const c = findCourseBySheetKey(row.Course);
+            const c = findCourseBySheetKey(row.Course, row.Folder);
             if (!c) return;
             const f = ensureFolder(c, row.Folder);
             if (!f.flashcards) f.flashcards = [];
@@ -5972,7 +6026,7 @@ ${text}`;
             const opts = [row.Option_A, row.Option_B, row.Option_C, row.Option_D].map(x => String(x || '').trim()).filter(Boolean);
             if (opts.length < 2) return;
             const ans = Math.max(0, Math.min(opts.length - 1, Number(row.Answer_Index) || 0));
-            const c = findCourseBySheetKey(row.Course);
+            const c = findCourseBySheetKey(row.Course, row.Folder);
             if (!c) return;
             const f = ensureFolder(c, row.Folder);
             if (!f.quiz) f.quiz = [];
@@ -6033,7 +6087,7 @@ ${text}`;
             const summaryHtml = String(row.Summary_HTML || '').trim();
             const folderTitle = String(row.Folder || row.Title || '').trim();
             if (!summaryHtml || !folderTitle) return;
-            const c = findCourseBySheetKey(row.Course);
+            const c = findCourseBySheetKey(row.Course, folderTitle);
             if (!c) return;
             const f = ensureFolder(c, folderTitle);
             if (row.Tags) {
@@ -6083,6 +6137,7 @@ ${text}`;
       let db = null;
       const folderTimers = {};
       let bookshelfTimer = null;
+      let coursesTimer = null;
 
       function init() {
         try {
@@ -6100,6 +6155,36 @@ ${text}`;
         return db || init();
       }
 
+      async function saveCoursesNow() {
+        const database = getDb();
+        if (!database) return;
+        try {
+          const payloadCourses = (state.courses || []).map(c => ({
+            id: c.id,
+            code: c.code || '',
+            name: c.name || '',
+            term: c.term || 'Semester 2 / 2026',
+            pattern: c.pattern || 'pat-dots',
+            image: (c.image && c.image.length < 180000) ? c.image : '',
+            starred: !!c.starred,
+            tags: Array.isArray(c.tags) ? c.tags : []
+          }));
+          await database.collection('studyHub_meta').doc('courses').set({
+            courses: payloadCourses,
+            deletedCourseIds: Array.isArray(state.deletedCourseIds) ? state.deletedCourseIds : [],
+            deletedFolderKeys: Array.isArray(state.deletedFolderKeys) ? state.deletedFolderKeys : [],
+            updatedAt: Date.now()
+          }, { merge: true });
+        } catch (err) {
+          console.warn('Firebase saveCourses error:', err);
+        }
+      }
+
+      function scheduleSaveCourses() {
+        clearTimeout(coursesTimer);
+        coursesTimer = setTimeout(saveCoursesNow, 500);
+      }
+
       async function saveFolderNow(courseId, folder) {
         const database = getDb();
         if (!database || !courseId || !folder || !folder.id) return;
@@ -6109,11 +6194,12 @@ ${text}`;
             courseId,
             folderId: folder.id,
             title: folder.title || folder.name || 'ไม่มีชื่อ',
-            tags: folder.tags || [],
+            tags: Array.isArray(folder.tags) ? folder.tags : [],
             pattern: folder.pattern || 'pat-dots',
+            image: (folder.image && folder.image.length < 180000) ? folder.image : '',
             summaryHtml: folder.summaryHtml || '',
             summary: folder.summary || '',
-            inkStrokes: folder.inkStrokes || [],
+            inkStrokes: Array.isArray(folder.inkStrokes) ? folder.inkStrokes : [],
             updatedAt: Date.now()
           }, { merge: true });
         } catch (err) {
@@ -6125,7 +6211,17 @@ ${text}`;
         if (!courseId || !folder || !folder.id) return;
         const key = `${courseId}__${folder.id}`;
         clearTimeout(folderTimers[key]);
-        folderTimers[key] = setTimeout(() => saveFolderNow(courseId, folder), 900);
+        folderTimers[key] = setTimeout(() => saveFolderNow(courseId, folder), 700);
+      }
+
+      async function deleteFolderNow(courseId, folderId) {
+        const database = getDb();
+        if (!database || !courseId || !folderId) return;
+        try {
+          await database.collection('studyHub_folders').doc(`${courseId}__${folderId}`).delete();
+        } catch (err) {
+          console.warn('Firebase deleteFolder error:', err);
+        }
       }
 
       async function saveBookshelfNow() {
@@ -6148,12 +6244,86 @@ ${text}`;
         bookshelfTimer = setTimeout(saveBookshelfNow, 700);
       }
 
+      async function pushAllLocalToCloud(silent = false) {
+        const database = getDb();
+        if (!database) {
+          if (!silent) showToast('ไม่สามารถเชื่อมต่อ Firebase ได้');
+          return;
+        }
+        try {
+          await saveCoursesNow();
+          const folderTasks = [];
+          (state.courses || []).forEach(c => {
+            (c.folders || []).forEach(f => {
+              if (f && f.id) folderTasks.push(saveFolderNow(c.id, f));
+            });
+          });
+          await Promise.allSettled(folderTasks);
+          await saveBookshelfNow();
+          if (!silent) showToast('ส่งรายวิชา การติดดาว และแฟ้มขึ้น Cloud แล้ว');
+        } catch (err) {
+          console.warn('Firebase pushAllLocalToCloud error:', err);
+          if (!silent) showToast('ส่งข้อมูลขึ้น Cloud ไม่สำเร็จ');
+        }
+      }
+
       async function loadAll() {
         const database = getDb();
         if (!database) return 0;
         let syncedItems = 0;
         try {
-          // 1. Load Bookshelf
+          // 1. Load Courses & Starring first (so custom courses exist before folders & sheets load)
+          const coursesDoc = await database.collection('studyHub_meta').doc('courses').get();
+          if (coursesDoc.exists) {
+            const cd = coursesDoc.data() || {};
+            const remoteDelCourses = Array.isArray(cd.deletedCourseIds) ? cd.deletedCourseIds : [];
+            const remoteDelFolders = Array.isArray(cd.deletedFolderKeys) ? cd.deletedFolderKeys : [];
+            state.deletedCourseIds = [...new Set([...(state.deletedCourseIds || []), ...remoteDelCourses])];
+            state.deletedFolderKeys = [...new Set([...(state.deletedFolderKeys || []), ...remoteDelFolders])];
+            const delCourseSet = new Set(state.deletedCourseIds);
+            const delFolderSet = new Set(state.deletedFolderKeys);
+
+            if (Array.isArray(cd.courses) && cd.courses.length) {
+              const localById = new Map((state.courses || []).map(c => [c.id, c]));
+              const mergedCourses = [];
+              const seenIds = new Set();
+
+              cd.courses.forEach(rc => {
+                if (!rc || !rc.id || delCourseSet.has(rc.id)) return;
+                seenIds.add(rc.id);
+                const loc = localById.get(rc.id);
+                mergedCourses.push({
+                  id: rc.id,
+                  code: rc.code || loc?.code || 'SUB',
+                  name: rc.name || loc?.name || 'Untitled',
+                  term: rc.term || loc?.term || 'Semester 2 / 2026',
+                  pattern: rc.pattern || loc?.pattern || 'pat-dots',
+                  image: rc.image !== undefined ? rc.image : (loc?.image || ''),
+                  starred: !!rc.starred,
+                  tags: Array.isArray(rc.tags) ? rc.tags : (loc?.tags || []),
+                  grades: loc?.grades || [],
+                  folders: (loc?.folders || []).filter(f => !delFolderSet.has(`${rc.id}__${f.id}`))
+                });
+              });
+
+              // Keep any newly created local custom courses not yet in remote
+              let hasNewLocalCourse = false;
+              (state.courses || []).forEach(lc => {
+                if (!lc || !lc.id || seenIds.has(lc.id) || delCourseSet.has(lc.id)) return;
+                mergedCourses.push(lc);
+                hasNewLocalCourse = true;
+              });
+
+              state.courses = mergedCourses;
+              syncedItems++;
+              if (hasNewLocalCourse) scheduleSaveCourses();
+            }
+          } else {
+            // First-time bootstrap: upload this device's courses & folders to Firebase
+            await pushAllLocalToCloud(true);
+          }
+
+          // 2. Load Bookshelf
           const bsDoc = await database.collection('studyHub_meta').doc('bookshelf').get();
           if (bsDoc.exists) {
             const d = bsDoc.data() || {};
@@ -6175,11 +6345,13 @@ ${text}`;
             if (d.courseShelfTags) state.courseShelfTags = { ...(state.courseShelfTags || {}), ...d.courseShelfTags };
           }
 
-          // 2. Load Folders (Summaries + Ink Strokes)
+          // 3. Load Folders (Metadata, Covers, Summaries & Ink Strokes)
+          const delFolderSet = new Set(state.deletedFolderKeys || []);
           const snap = await database.collection('studyHub_folders').get();
           snap.forEach(doc => {
             const d = doc.data();
             if (!d || !d.courseId || !d.folderId) return;
+            if (delFolderSet.has(`${d.courseId}__${d.folderId}`)) return;
             const c = state.courses.find(x => x.id === d.courseId);
             if (!c) return;
             if (!c.folders) c.folders = [];
@@ -6188,11 +6360,12 @@ ${text}`;
               f = {
                 id: d.folderId,
                 title: d.title || 'ไม่มีชื่อ',
-                tags: d.tags || [],
+                tags: Array.isArray(d.tags) ? d.tags : [],
                 pattern: d.pattern || 'pat-dots',
+                image: d.image || '',
                 summaryHtml: d.summaryHtml || '',
                 summary: d.summary || '',
-                inkStrokes: d.inkStrokes || [],
+                inkStrokes: Array.isArray(d.inkStrokes) ? d.inkStrokes : [],
                 flashcards: [],
                 quiz: []
               };
@@ -6204,12 +6377,15 @@ ${text}`;
               if (Array.isArray(d.inkStrokes) && d.inkStrokes.length) { f.inkStrokes = d.inkStrokes; }
               if (d.title) f.title = d.title;
               if (Array.isArray(d.tags)) f.tags = d.tags;
+              if (d.pattern) f.pattern = d.pattern;
+              if (d.image !== undefined) f.image = d.image;
             }
           });
 
           saveState();
           if (typeof renderHome === 'function') renderHome();
           if (typeof renderBookshelf === 'function' && !document.getElementById('view-bookshelf')?.classList.contains('hidden')) renderBookshelf();
+          if (activeCourseId && !activeFolderId && typeof renderCoverflow === 'function') renderCoverflow();
           if (activeCourseId && activeFolderId && typeof renderModeContent === 'function') renderModeContent();
         } catch (err) {
           console.warn('Firebase loadAll error:', err);
@@ -6217,18 +6393,22 @@ ${text}`;
         return syncedItems;
       }
 
-      return { init, loadAll, scheduleSaveFolder, scheduleSaveBookshelf, saveFolderNow, saveBookshelfNow };
+      return {
+        init, loadAll, pushAllLocalToCloud,
+        scheduleSaveCourses, saveCoursesNow,
+        scheduleSaveFolder, saveFolderNow, deleteFolderNow,
+        scheduleSaveBookshelf, saveBookshelfNow
+      };
     })();
 
     async function syncAllCloudData(silent = false) {
       const btn = document.getElementById('syncSheetBtn');
       if (btn) btn.classList.add('syncing');
       try {
-        await Promise.allSettled([
-          syncFromGoogleSheet(true),
-          FirebaseSync.loadAll()
-        ]);
-        if (!silent) showToast('ซิงก์ Google Sheets และ Firebase เรียบร้อยแล้ว');
+        // Load Firebase courses & folders FIRST so Google Sheets flashcards/tasks match custom courses accurately
+        await FirebaseSync.loadAll();
+        await syncFromGoogleSheet(true);
+        if (!silent) showToast('ซิงก์รายวิชา แฟ้ม และข้อมูลทั้งหมดเรียบร้อยแล้ว');
       } finally {
         if (btn) btn.classList.remove('syncing');
       }
