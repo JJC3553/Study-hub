@@ -331,6 +331,7 @@
       display: flex; flex-direction: column; will-change: transform, opacity; transition: box-shadow 0.25s ease;
     }
     .cf-card.lifted { box-shadow: 0 24px 46px rgba(15, 23, 42, 0.2); }
+    .cf-card.reordering { box-shadow: 0 24px 48px rgba(92, 126, 168, 0.35), 0 0 0 2.5px var(--blue); cursor: grabbing !important; }
     .cf-card-head { padding: 12px 14px 9px; background: var(--surface); display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
     .cf-card-title { font-weight: 700; font-size: 14.5px; line-height: 1.3; }
     .cf-card-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
@@ -1031,6 +1032,11 @@
       box-shadow: 0 18px 42px rgba(22, 24, 29, 0.18) !important;
       z-index: 40 !important;
     }
+    .fc2-stack-card.reordering {
+      box-shadow: 0 20px 44px rgba(92, 126, 168, 0.38), 0 0 0 2.5px #ffffff !important;
+      z-index: 45 !important;
+      cursor: grabbing !important;
+    }
     .fc2-pat-blue { background: linear-gradient(145deg, #6b8eb8 0%, #4b6c96 100%); color: #fff; }
     .fc2-pat-slate { background: linear-gradient(145deg, #64748b 0%, #475569 100%); color: #fff; }
     .fc2-pat-sage { background: linear-gradient(145deg, #6a9c78 0%, #4b7857 100%); color: #fff; }
@@ -1040,8 +1046,25 @@
     .fc2-stack-card.has-cover { background-size: cover !important; background-position: center !important; color: #fff; }
     .fc2-stack-card.has-cover::after {
       content: ""; position: absolute; inset: 0;
-      background: linear-gradient(180deg, rgba(15,17,22,0.03) 0%, rgba(15,17,22,0) 58%, rgba(15,17,22,0.26) 100%);
+      background: linear-gradient(180deg, rgba(15,17,22,0) 0%, rgba(15,17,22,0) 56%, rgba(15,17,22,0.68) 100%);
       pointer-events: none; z-index: 0;
+    }
+    .fc2-stack-card.has-cover:not(.is-center)::after {
+      background: rgba(15,17,22,0.48);
+    }
+    .fc2-stack-card.has-cover .fc2-deck-pill,
+    .fc2-stack-card.has-cover .fc2-mini-btn {
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .fc2-stack-card.has-cover .fc2-mini-btn:hover {
+      background: rgba(15, 23, 42, 0.78);
+    }
+    .fc2-stack-card.has-cover .fc2-br-info {
+      opacity: 1;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
     }
     .fc2-stack-card > * { z-index: 1; }
     .fc2-deck-top {
@@ -3197,19 +3220,67 @@
       else { cfLifted = true; startCoverflowLoop(); }
     }
 
-    // Smooth Touch, Mouse & Wheel Gestures for 3D Coverflow
+    // Smooth Touch, Mouse & Wheel Gestures + Long-Press Reorder for 3D Coverflow
     (function initCoverflowGestures() {
       const stage = document.getElementById('cfStage');
       if (!stage) return;
-      const down = (x, y) => {
+      let cfHoldTimer = null, cfReordering = false, cfReorderAnchorX = 0, cfReorderedAny = false;
+      const cancelCfHold = () => { if (cfHoldTimer) { clearTimeout(cfHoldTimer); cfHoldTimer = null; } };
+      const down = (x, y, targetEl) => {
         if (!cfCardEls.length) return;
+        if (targetEl && targetEl.closest && targetEl.closest('button')) return;
         cfDragging = true; cfMoved = false; cfLockAxis = null;
+        cfReordering = false; cfReorderedAny = false;
         cfStartX = x; cfStartY = y; cfStartPos = cfCurrent; cfLastX = x; cfLastTime = performance.now(); cfVel = 0;
         startCoverflowLoop();
+        cancelCfHold();
+        const cardEl = targetEl && targetEl.closest ? targetEl.closest('.cf-card') : null;
+        if (cardEl && cfCardEls.length > 1) {
+          const idx = Number(cardEl.dataset.idx);
+          cfHoldTimer = setTimeout(() => {
+            if (!cfDragging || cfMoved) return;
+            cfReordering = true;
+            cfMoved = true;
+            cfLifted = true;
+            cfIndex = idx; cfTarget = idx; cfCurrent = idx;
+            cfReorderAnchorX = x;
+            if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) {} }
+            cfCardEls.forEach((el, i) => el.classList.toggle('reordering', i === cfIndex));
+            startCoverflowLoop();
+          }, 340);
+        }
       };
       const move = (x, y, evt) => {
         if (!cfDragging) return;
         const dx = x - cfStartX, dy = y - cfStartY;
+        if (cfReordering) {
+          if (evt && evt.cancelable) evt.preventDefault();
+          const stepDx = x - cfReorderAnchorX;
+          if (Math.abs(stepDx) >= 72) {
+            const dir = stepDx > 0 ? 1 : -1;
+            const filtered = getFilteredFolders();
+            const nextIdx = cfIndex + dir;
+            if (nextIdx >= 0 && nextIdx < filtered.length) {
+              const c = getActiveCourse();
+              if (c && Array.isArray(c.folders)) {
+                const aId = filtered[cfIndex].id;
+                const bId = filtered[nextIdx].id;
+                const ia = c.folders.findIndex(f => f.id === aId);
+                const ib = c.folders.findIndex(f => f.id === bId);
+                if (ia > -1 && ib > -1) {
+                  [c.folders[ia], c.folders[ib]] = [c.folders[ib], c.folders[ia]];
+                  cfIndex = nextIdx; cfTarget = nextIdx; cfCurrent = nextIdx;
+                  cfReorderAnchorX = x;
+                  cfReorderedAny = true;
+                  renderCoverflow();
+                  cfCardEls.forEach((el, i) => el.classList.toggle('reordering', i === cfIndex));
+                }
+              }
+            }
+          }
+          return;
+        }
+        if (Math.hypot(dx, dy) > 8) cancelCfHold();
         if (!cfLockAxis && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
           cfLockAxis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
         }
@@ -3227,19 +3298,33 @@
         cfCurrent = nextPos; cfTarget = nextPos;
       };
       const up = () => {
+        cancelCfHold();
         if (!cfDragging) return;
         cfDragging = false;
+        if (cfReordering) {
+          cfReordering = false;
+          cfLifted = false;
+          cfCardEls.forEach(el => el.classList.remove('reordering'));
+          if (cfReorderedAny) {
+            saveState();
+            if (typeof FirebaseSync !== 'undefined') FirebaseSync.scheduleSaveCourses();
+            showToast('จัดเรียงลำดับแฟ้มแล้ว');
+          }
+          startCoverflowLoop();
+          setTimeout(() => { cfMoved = false; }, 80);
+          return;
+        }
         const maxIdx = Math.max(0, cfCardEls.length - 1);
         const snapped = Math.max(0, Math.min(maxIdx, Math.round(cfCurrent - cfVel * 1.8)));
         cfTarget = snapped; cfIndex = snapped;
         startCoverflowLoop();
         setTimeout(() => { cfMoved = false; }, 60);
       };
-      stage.addEventListener('touchstart', e => down(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      stage.addEventListener('touchstart', e => down(e.touches[0].clientX, e.touches[0].clientY, e.target), { passive: true });
       stage.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
       stage.addEventListener('touchend', up);
       stage.addEventListener('touchcancel', up);
-      stage.addEventListener('mousedown', e => { if (e.button === 0) down(e.clientX, e.clientY); });
+      stage.addEventListener('mousedown', e => { if (e.button === 0) down(e.clientX, e.clientY, e.target); });
       window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
       window.addEventListener('mouseup', up);
       let wheelLock = 0;
@@ -6619,7 +6704,6 @@ ${text}`;
         </div>
         <div class="fc2-stack-wrap" id="fc2StackWrap">
           <div class="fc2-stack-stage" id="fc2StackStage"></div>
-          <div class="fc2-stack-hint" id="fc2StackHint">แตะ 1 ครั้งเพื่อเลือก • ดับเบิ้ลคลิกที่การ์ดตรงกลางเพื่อขยายเปิด</div>
         </div>
       </div>
 
@@ -7031,6 +7115,7 @@ ${text}`;
           const hasCover = !!deck.coverImage;
           const styleCls = (deck.coverStyle || 'fc2-pat-blue').startsWith('fc2-') ? deck.coverStyle : ('fc2-' + (deck.coverStyle || 'pat-blue'));
           card.className = `fc2-stack-card ${styleCls} ${hasCover ? 'has-cover' : ''}`;
+          card.dataset.idx = String(idx);
           if (hasCover) card.style.backgroundImage = `url('${deck.coverImage}')`;
 
           card.innerHTML = `
@@ -7140,16 +7225,56 @@ ${text}`;
               wTimer = setTimeout(() => setStackTarget(Math.round(stackTarget)), 90);
             }, { passive: false });
 
+            let sHoldTimer = null, sReordering = false, sReorderAnchorY = 0, sReorderedAny = false;
+            const cancelSHold = () => { if (sHoldTimer) { clearTimeout(sHoldTimer); sHoldTimer = null; } };
             wrap.addEventListener('pointerdown', e => {
               if (e.target.closest('button') || stackList.length <= 1) return;
               stackDragging = true; stackMoved = false;
+              sReordering = false; sReorderedAny = false;
               sy = ly = e.clientY; sp = stackPos; vel = 0;
               startStackAnim();
+              cancelSHold();
+              const cardEl = e.target.closest('.fc2-stack-card');
+              if (cardEl) {
+                const idx = Number(cardEl.dataset.idx);
+                sHoldTimer = setTimeout(() => {
+                  if (!stackDragging || stackMoved) return;
+                  sReordering = true;
+                  stackMoved = true;
+                  focusedIdx = idx; stackTarget = idx; stackPos = idx;
+                  sReorderAnchorY = e.clientY;
+                  if (navigator.vibrate) { try { navigator.vibrate(25); } catch (_) {} }
+                  stackEls.forEach((el, i) => el.classList.toggle('reordering', i === focusedIdx));
+                  startStackAnim();
+                }, 340);
+              }
             });
             wrap._onMove = e => {
               if (!stackDragging) return;
               const dy = e.clientY - sy;
-              if (Math.abs(dy) > 6) stackMoved = true;
+              if (sReordering) {
+                const stepDy = e.clientY - sReorderAnchorY;
+                if (Math.abs(stepDy) >= 62) {
+                  const dir = stepDy > 0 ? 1 : -1;
+                  const nextIdx = focusedIdx + dir;
+                  if (nextIdx >= 0 && nextIdx < stackList.length) {
+                    const aId = stackList[focusedIdx].id;
+                    const bId = stackList[nextIdx].id;
+                    const ia = state.fcDecks.findIndex(d => d.id === aId);
+                    const ib = state.fcDecks.findIndex(d => d.id === bId);
+                    if (ia > -1 && ib > -1) {
+                      [state.fcDecks[ia], state.fcDecks[ib]] = [state.fcDecks[ib], state.fcDecks[ia]];
+                      focusedIdx = nextIdx; stackTarget = nextIdx; stackPos = nextIdx;
+                      sReorderAnchorY = e.clientY;
+                      sReorderedAny = true;
+                      renderStack();
+                      stackEls.forEach((el, i) => el.classList.toggle('reordering', i === focusedIdx));
+                    }
+                  }
+                }
+                return;
+              }
+              if (Math.abs(dy) > 6) { cancelSHold(); stackMoved = true; }
               vel = e.clientY - ly; ly = e.clientY;
               let nxt = sp - dy / 155;
               if (nxt < 0) nxt *= 0.35;
@@ -7157,8 +7282,19 @@ ${text}`;
               stackPos = stackTarget = nxt;
             };
             wrap._onUp = () => {
+              cancelSHold();
               if (!stackDragging) return;
               stackDragging = false;
+              if (sReordering) {
+                sReordering = false;
+                stackEls.forEach(el => el.classList.remove('reordering'));
+                if (sReorderedAny) {
+                  saveState();
+                  showToast('จัดเรียงลำดับชุดการ์ดแล้ว');
+                }
+                setTimeout(() => { stackMoved = false; }, 80);
+                return;
+              }
               setStackTarget(Math.round(stackPos - vel * 0.018));
               setTimeout(() => { stackMoved = false; }, 60);
             };
