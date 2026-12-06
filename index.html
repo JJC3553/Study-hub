@@ -1028,9 +1028,14 @@
     }
     .fc2-stack-card:active { cursor: grabbing; }
     .fc2-stack-card.expanding {
-      transform: translate3d(-50%, -50%, 0) scale(1.09) !important;
-      box-shadow: 0 18px 42px rgba(22, 24, 29, 0.18) !important;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, box-shadow 0.26s ease !important;
+      transform: translate3d(-50%, -50%, 0) scale(1.08) !important;
+      box-shadow: 0 22px 48px rgba(22, 24, 29, 0.22) !important;
       z-index: 40 !important;
+    }
+    .fc2-stack-stage.is-expanding .fc2-stack-card:not(.expanding) {
+      transition: opacity 0.18s ease !important;
+      opacity: 0 !important;
     }
     .fc2-stack-card.reordering {
       box-shadow: 0 20px 44px rgba(92, 126, 168, 0.38), 0 0 0 2.5px #ffffff !important;
@@ -1214,7 +1219,15 @@
       padding: 6px 2px 4px; scrollbar-width: thin;
     }
     .fc2-back-scroll.centered-only { justify-content: center; }
-    .fc2-tokyo-header { text-align: center; padding: 8px 0 14px; }
+    .fc2-tokyo-header {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 12px 0;
+    }
     .fc2-back-scroll.centered-only .fc2-tokyo-header { padding: 0; }
     .fc2-tokyo-meaning { font-size: 25px; font-weight: 700; color: var(--text); line-height: 1.25; }
     .fc2-tokyo-sub {
@@ -6661,23 +6674,47 @@ ${text}`;
       }
       if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = populateVoices;
 
-      function speak(text) {
-        if (!text || !window.speechSynthesis) return;
-        ensureStore();
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        const lang = state.fcSettings.audioLang === 'auto' ? detectLang(text) : state.fcSettings.audioLang;
-        u.lang = lang;
-        u.rate = parseFloat(state.fcSettings.audioRate) || 1.0;
-        const voices = window.speechSynthesis.getVoices();
-        if (state.fcSettings.audioVoiceURI) {
-          const v = voices.find(x => x.voiceURI === state.fcSettings.audioVoiceURI);
-          if (v) u.voice = v;
-        } else {
-          const v = voices.find(x => x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase()));
-          if (v) u.voice = v;
+      let fc2AudioEl = null;
+      function playOnlineTTS(text, lang, rate) {
+        try {
+          if (fc2AudioEl) { fc2AudioEl.pause(); fc2AudioEl = null; }
+          const tl = lang.toLowerCase().startsWith('zh') ? 'zh-CN' : lang.slice(0, 2).toLowerCase();
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`;
+          fc2AudioEl = new Audio(url);
+          fc2AudioEl.playbackRate = rate;
+          fc2AudioEl.play().catch(() => showToast('ไม่สามารถเล่นเสียงได้'));
+        } catch (_) {
+          showToast('ไม่สามารถเล่นเสียงได้');
         }
-        window.speechSynthesis.speak(u);
+      }
+
+      function speak(text) {
+        if (!text) return;
+        ensureStore();
+        const clean = String(text).replace(/[（(][^）)]*[）)]/g, '').trim() || String(text).trim();
+        const lang = state.fcSettings.audioLang === 'auto' ? detectLang(clean) : state.fcSettings.audioLang;
+        const rate = parseFloat(state.fcSettings.audioRate) || 1.0;
+
+        if (fc2AudioEl) { fc2AudioEl.pause(); fc2AudioEl = null; }
+        const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        let matchedVoice = null;
+        if (state.fcSettings.audioVoiceURI) {
+          matchedVoice = voices.find(x => x.voiceURI === state.fcSettings.audioVoiceURI) || null;
+        } else {
+          matchedVoice = voices.find(x => x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())) || null;
+        }
+
+        if (window.speechSynthesis && matchedVoice) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(clean);
+          u.lang = lang;
+          u.voice = matchedVoice;
+          u.rate = rate;
+          u.onerror = () => playOnlineTTS(clean, lang, rate);
+          window.speechSynthesis.speak(u);
+        } else {
+          playOnlineTTS(clean, lang, rate);
+        }
       }
 
       const FC2_TEMPLATE = `<div class="fc2-hub-root" id="fc2HubRoot">
@@ -6814,7 +6851,6 @@ ${text}`;
                 <div class="fc2-main-word" id="fc2FrontWord"></div>
                 <div class="fc2-front-note" id="fc2FrontNote"></div>
               </div>
-              <div style="text-align:center;font-size:11.5px;color:var(--text-muted);opacity:0.6;">แตะเพื่อพลิก • ปัดซ้าย/ขวา</div>
             </div>
 
             <div class="fc2-face fc2-face-back">
@@ -6826,7 +6862,7 @@ ${text}`;
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 </button>
               </div>
-              <div class="fc2-back-scroll" id="fc2BackScroll" onclick="event.stopPropagation(); FC2.flipCard()">
+              <div class="fc2-back-scroll" id="fc2BackScroll">
                 <div class="fc2-tokyo-header">
                   <div class="fc2-tokyo-meaning" id="fc2BackMeaning"></div>
                   <div class="fc2-tokyo-sub">
@@ -6848,12 +6884,12 @@ ${text}`;
         </div>
 
         <div class="fc2-bottom-bar">
-          <button type="button" class="fc2-judge-btn unknown" onclick="FC2.judge('unknown')">ยังจำไม่ได้</button>
+          <button type="button" class="fc2-judge-btn known" onclick="FC2.judge('known')">จำได้แล้ว</button>
           <button type="button" class="fc2-undo-btn" id="fc2UndoBtn" onclick="FC2.undo()" disabled>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
             เลิกทำ
           </button>
-          <button type="button" class="fc2-judge-btn known" onclick="FC2.judge('known')">จำได้แล้ว</button>
+          <button type="button" class="fc2-judge-btn unknown" onclick="FC2.judge('unknown')">ยังจำไม่ได้</button>
         </div>
       </div>
 
@@ -6879,7 +6915,7 @@ ${text}`;
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
           </button>
         </div>
-        <div class="fc2-sub mb-2" id="fc2ListSub">แตะแถบเทาเพื่อแอบดูเฉลยทีละข้อ</div>
+        <div class="fc2-sub mb-2" id="fc2ListSub"></div>
         <div id="fc2ListRows"></div>
       </div>
 
@@ -7205,9 +7241,18 @@ ${text}`;
       }
 
       function expandOpen(cardEl, deckId) {
+        if (!cardEl || cardEl.classList.contains('expanding')) return;
+        const stage = document.getElementById('fc2StackStage');
+        stackDragging = false;
+        if (stackRaf) { cancelAnimationFrame(stackRaf); stackRaf = null; }
+        stage?.classList.add('is-expanding');
         cardEl.classList.add('expanding');
         activeDeckId = deckId;
-        setTimeout(() => goSub('overview'), 230);
+        setTimeout(() => {
+          stage?.classList.remove('is-expanding');
+          cardEl.classList.remove('expanding');
+          goSub('overview');
+        }, 250);
       }
 
       function initGesturesOnce() {
@@ -7274,7 +7319,8 @@ ${text}`;
                 }
                 return;
               }
-              if (Math.abs(dy) > 6) { cancelSHold(); stackMoved = true; }
+              if (Math.abs(dy) > 10) { cancelSHold(); stackMoved = true; }
+              if (!stackMoved) return;
               vel = e.clientY - ly; ly = e.clientY;
               let nxt = sp - dy / 155;
               if (nxt < 0) nxt *= 0.35;
@@ -7295,8 +7341,8 @@ ${text}`;
                 setTimeout(() => { stackMoved = false; }, 80);
                 return;
               }
-              setStackTarget(Math.round(stackPos - vel * 0.018));
-              setTimeout(() => { stackMoved = false; }, 60);
+              if (stackMoved) setStackTarget(Math.round(stackPos - vel * 0.018));
+              setTimeout(() => { stackMoved = false; }, 20);
             };
             if (!globalListenersBound) {
               window.addEventListener('pointermove', e => { document.getElementById('fc2StackWrap')?._onMove?.(e); document.getElementById('fc2PlayingCard')?._onMove?.(e); });
@@ -7323,12 +7369,12 @@ ${text}`;
               if (!drag) return;
               dx = e.clientX - sx;
               const dy = e.clientY - sy;
-              if (Math.abs(dx) > 10 || Math.abs(dy) > 10) mv = true;
+              if (Math.abs(dx) > 14 || Math.abs(dy) > 14) mv = true;
               if (Math.abs(dx) > Math.abs(dy)) {
                 const base = studyFlipped ? 'rotateY(180deg) ' : '';
                 el.style.transform = `translateX(${dx}px) rotate(${dx * 0.05}deg) ${base}`;
-                if (bK) bK.style.opacity = dx > 35 ? Math.min(1, (dx - 35) / 70) : 0;
-                if (bU) bU.style.opacity = dx < -35 ? Math.min(1, (-dx - 35) / 70) : 0;
+                if (bK) bK.style.opacity = dx < -35 ? Math.min(1, (-dx - 35) / 70) : 0;
+                if (bU) bU.style.opacity = dx > 35 ? Math.min(1, (dx - 35) / 70) : 0;
               }
             };
             el._onUp = () => {
@@ -7337,8 +7383,8 @@ ${text}`;
               el.classList.remove('dragging');
               if (bK) bK.style.opacity = 0;
               if (bU) bU.style.opacity = 0;
-              if (dx > 95) judge('known');
-              else if (dx < -95) judge('unknown');
+              if (dx < -95) judge('known');
+              else if (dx > 95) judge('unknown');
               else { el.style.transform = ''; if (!mv) flipCard(); }
             };
           }
@@ -7557,7 +7603,7 @@ ${text}`;
         studyHist.push({ idx: studyIdx, id: card.id, prev, res });
         if (res === 'known') sKnown++; else sUnknown++;
         const el = document.getElementById('fc2PlayingCard');
-        const dir = res === 'known' ? 1 : -1;
+        const dir = res === 'known' ? -1 : 1;
         el.style.transform = `translateX(${dir * 260}px) rotate(${dir * 14}deg)`;
         el.style.opacity = '0';
         setTimeout(() => { studyIdx++; renderStudyCard(); }, 200);
@@ -7614,13 +7660,16 @@ ${text}`;
             document.getElementById('fc2BackScroll').classList.toggle('centered-only', !showExtra);
           }
         }
+        if (!document.getElementById('fc2-view-study-list')?.classList.contains('hidden')) {
+          renderStudyList();
+        }
       }
 
       // List Mode
       function renderStudyList() {
         const hideQ = document.getElementById('fc2ChkHideQ').checked;
         const hideA = document.getElementById('fc2ChkHideA').checked;
-        document.getElementById('fc2ListSub').textContent = `การ์ด ${studyQ.length} ใบ • แตะแถบเทาเพื่อแอบดูเฉลยทีละข้อ`;
+        document.getElementById('fc2ListSub').textContent = `การ์ด ${studyQ.length} ใบ`;
         document.getElementById('fc2ListRows').innerHTML = studyQ.map(c => {
           const qt = studySwap ? c.back : c.front;
           const at = studySwap ? c.front : c.back;
