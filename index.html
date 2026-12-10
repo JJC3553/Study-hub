@@ -1229,6 +1229,49 @@ padding: 12px 0;
 }
 .fc2-back-scroll.centered-only .fc2-tokyo-header { padding: 0; }
 .fc2-tokyo-meaning { font-size: 25px; font-weight: 700; color: var(--text); line-height: 1.25; }
+.fc2-dual-name-wrap {
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 4px;
+width: 100%;
+}
+.fc2-dual-iupac {
+font-size: 23px;
+font-weight: 700;
+color: var(--text);
+line-height: 1.25;
+word-break: break-word;
+}
+.fc2-dual-common {
+font-size: 16.5px;
+font-weight: 600;
+color: var(--text);
+opacity: 0.86;
+line-height: 1.3;
+word-break: break-word;
+}
+.fc2-dual-caption {
+margin-top: 4px;
+font-size: 11px;
+font-weight: 600;
+letter-spacing: 0.08em;
+color: var(--text-muted);
+opacity: 0.52;
+}
+.fc2-ov-dual-wrap {
+display: flex;
+flex-direction: column;
+gap: 2px;
+}
+.fc2-ov-dual-caption {
+font-size: 10.5px;
+font-weight: 600;
+letter-spacing: 0.06em;
+color: var(--text-muted);
+opacity: 0.55;
+margin-top: 2px;
+}
 .fc2-tokyo-sub {
 margin-top: 4px; font-size: 13px; color: var(--text-muted);
 display: flex; align-items: center; justify-content: center; gap: 8px;
@@ -6862,6 +6905,53 @@ function esc(s) {
 return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
+function parseDualName(rawBack) {
+  const s = String(rawBack || '').trim();
+  if (!s) return null;
+  // Pattern 1: "IUPAC (ชื่อสามัญ: Common)" or "IUPAC (Common)"
+  const parenMatch = s.match(/^(.+?)\s*[（(]\s*(?:ชื่อสามัญ\s*[:：]\s*)?([^)）]+)\s*[)）]$/);
+  if (parenMatch) {
+    return { iupac: parenMatch[1].trim(), common: parenMatch[2].trim() };
+  }
+  // Pattern 2: Multi-line with "IUPAC สามัญ" marker or 2 lines where 2nd line is common name
+  const lines = s.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (lines.length >= 2) {
+    if (/^IUPAC\s*สามัญ$/i.test(lines[lines.length - 1])) {
+      if (lines.length >= 3) {
+        return { iupac: lines[0], common: lines.slice(1, -1).join(' / ') };
+      }
+      return { iupac: lines[0], common: '' };
+    }
+    if (/^ชื่อสามัญ\s*[:：]/i.test(lines[1])) {
+      return { iupac: lines[0], common: lines[1].replace(/^ชื่อสามัญ\s*[:：]\s*/i, '').trim() };
+    }
+  }
+  return null;
+}
+
+function renderCardBackHtml(rawBack, variant = 'card') {
+  const dual = parseDualName(rawBack);
+  if (!dual) return esc(rawBack || '');
+  if (variant === 'card') {
+    return `<div class="fc2-dual-name-wrap">
+      <div class="fc2-dual-iupac">${esc(dual.iupac)}</div>
+      ${dual.common ? `<div class="fc2-dual-common">${esc(dual.common)}</div>` : ''}
+      <div class="fc2-dual-caption">IUPAC สามัญ</div>
+    </div>`;
+  }
+  return `<div class="fc2-ov-dual-wrap">
+    <div class="font-semibold">${esc(dual.iupac)}</div>
+    ${dual.common ? `<div class="text-xs" style="color:var(--text-muted);">${esc(dual.common)}</div>` : ''}
+    <div class="fc2-ov-dual-caption">IUPAC สามัญ</div>
+  </div>`;
+}
+
+function formatBackPlainText(rawBack) {
+  const dual = parseDualName(rawBack);
+  if (!dual) return String(rawBack || '');
+  return dual.common ? `${dual.iupac} / ${dual.common}` : dual.iupac;
+}
+
 function getDeck() {
 ensureStore();
 return state.fcDecks.find(d => d.id === activeDeckId);
@@ -7834,7 +7924,7 @@ ${c.frontNote ? `<span class="text-xs font-normal" style="color:var(--text-muted
 ${c.imageUrl ? `<div class="fc2-ov-thumb"><img src="${esc(c.imageUrl)}" alt="รูปประกอบ" /></div>` : ''}
 ${normalizeCardVideo(c) ? `<span class="tag-soft-pill" style="width:fit-content;">🎬 มีวิดีโอประกอบ</span>` : ''}
 <div style="height:1px;background:var(--border);"></div>
-<div class="text-sm">${esc(c.back)}</div>
+<div class="text-sm">${renderCardBackHtml(c.back, 'list')}</div>
 ${ex ? `<div class="text-xs" style="color:var(--text-muted);">${esc(ex.sentence)}${ex.meaning ? ' — ' + esc(ex.meaning) : ''}</div>` : ''}
 </div>
 `;
@@ -7923,15 +8013,24 @@ if (bMedia) {
   bMedia.classList.toggle('hidden', !backMediaHtml);
 }
 const wEl = document.getElementById('fc2FrontWord');
-wEl.textContent = fTxt;
+if (studySwap) {
+  wEl.innerHTML = renderCardBackHtml(fTxt, 'card');
+} else {
+  wEl.textContent = fTxt;
+}
 wEl.classList.toggle('hidden', !fTxt);
-wEl.classList.toggle('long-text', fTxt.length > 14 || !!frontMediaHtml);
+wEl.classList.toggle('long-text', fTxt.length > 14 || !!frontMediaHtml || studySwap);
 
 const fnEl = document.getElementById('fc2FrontNote');
 fnEl.textContent = card.frontNote || '';
 fnEl.classList.toggle('hidden', !(state.fcSettings.showFrontNote && !studySwap && card.frontNote));
 
-document.getElementById('fc2BackMeaning').textContent = bTxt;
+const backMeanEl = document.getElementById('fc2BackMeaning');
+if (!studySwap) {
+  backMeanEl.innerHTML = renderCardBackHtml(bTxt, 'card');
+} else {
+  backMeanEl.textContent = bTxt;
+}
 document.getElementById('fc2BackSub').textContent = card.frontNote || '';
 document.getElementById('fc2BackPos').textContent = card.partOfSpeech || '';
 
@@ -8061,12 +8160,12 @@ const isK = c.status === 'known';
 return `
 <div class="fc2-list-row">
 <div class="fc2-list-cell ${hideQ ? 'masked' : ''}" onclick="this.classList.toggle('masked')">
-<div class="font-semibold text-sm">${esc(qt)}</div>
+<div class="font-semibold text-sm">${studySwap ? renderCardBackHtml(qt, 'list') : esc(qt)}</div>
 ${(!studySwap && c.frontNote && state.fcSettings?.showFrontNote) ? `<div class="text-xs" style="color:var(--text-muted);opacity:0.72;">${esc(c.frontNote)}</div>` : ''}
 ${(!studySwap && c.imageUrl) ? `<div class="fc2-ov-thumb" style="margin-top:6px;"><img src="${esc(c.imageUrl)}" alt="รูปประกอบ" /></div>` : ''}
 </div>
 <div class="fc2-list-cell ${hideA ? 'masked' : ''}" onclick="this.classList.toggle('masked')">
-<div class="text-sm">${esc(at)}</div>
+<div class="text-sm">${!studySwap ? renderCardBackHtml(at, 'list') : esc(at)}</div>
 </div>
 <div class="flex items-center gap-1">
 <button type="button" class="fc2-icon-btn ghost" style="width:30px;height:30px;" onclick="FC2.speak('${esc(qt).replace(/'/g,"\\'")}')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
@@ -8169,16 +8268,17 @@ ${(!testSwap && card.imageUrl) ? `<div class="fc2-media-img-wrap" style="max-wid
 setTimeout(() => document.getElementById('fc2TypeInp')?.focus(), 70);
 } else {
 const cnt = testFmt === 'choice5' ? 5 : 4;
-const others = shuffle((deck?.cards || []).filter(c => c.id !== card.id)).slice(0, cnt - 1).map(c => testSwap ? c.front : c.back);
-const opts = shuffle([at, ...others]);
+const cleanAt = formatBackPlainText(at);
+const others = shuffle((deck?.cards || []).filter(c => c.id !== card.id)).slice(0, cnt - 1).map(c => formatBackPlainText(testSwap ? c.front : c.back));
+const opts = shuffle([cleanAt, ...others]);
 body.innerHTML = `
 <div class="flex-1 flex flex-col items-center justify-center text-center gap-2 py-4">
-<button type="button" class="fc2-card-icon-btn" onclick="FC2.speak('${esc(qt).replace(/'/g,"\\'")}')" title="ฟังเสียง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
+<button type="button" class="fc2-card-icon-btn" onclick="FC2.speak('${esc(formatBackPlainText(qt)).replace(/'/g,"\\'")}')" title="ฟังเสียง"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>
 ${(!testSwap && card.imageUrl) ? `<div class="fc2-media-img-wrap" style="max-width:260px;"><img src="${esc(card.imageUrl)}" alt="โจทย์โครงสร้าง" /></div>` : ''}
-<div class="text-3xl font-bold">${esc(qt)}</div>
+<div class="text-3xl font-bold">${testSwap ? renderCardBackHtml(qt, 'card') : esc(qt)}</div>
 </div>
 <div class="flex flex-col gap-2">
-${opts.map((o, i) => `<button type="button" class="fc2-choice-btn" data-val="${esc(o)}" onclick="FC2.pickChoice(this,'${esc(o).replace(/'/g,"\\'")}','${esc(at).replace(/'/g,"\\'")}')"><span style="font-size:13px;font-weight:700;color:var(--text-muted);min-width:18px;">${i+1}.</span><span>${esc(o)}</span></button>`).join('')}
+${opts.map((o, i) => `<button type="button" class="fc2-choice-btn" data-val="${esc(o)}" onclick="FC2.pickChoice(this,'${esc(o).replace(/'/g,"\\'")}','${esc(cleanAt).replace(/'/g,"\\'")}')"><span style="font-size:13px;font-weight:700;color:var(--text-muted);min-width:18px;">${i+1}.</span><span>${esc(o)}</span></button>`).join('')}
 </div>
 `;
 }
@@ -8236,8 +8336,12 @@ testAnswered = true; stopTimer();
 const c = testQ[testIdx];
 const qt = testSwap ? c.back : c.front;
 const at = testSwap ? c.front : c.back;
-const norm = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
-const ok = norm(val) === norm(at) || at.toLowerCase().split(/[/,()]/).map(s => s.trim()).filter(Boolean).includes(norm(val));
+const dual = parseDualName(at);
+const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const acceptedList = dual
+  ? [dual.iupac, dual.common, `${dual.iupac} / ${dual.common}`].filter(Boolean).map(norm)
+  : [norm(at), ...at.toLowerCase().split(/[/,()]/).map(s => s.trim()).filter(Boolean)];
+const ok = acceptedList.includes(norm(val));
 const fb = document.getElementById('fc2TypeFb');
 const acts = document.getElementById('fc2TypeActs');
 fb.classList.remove('hidden');
